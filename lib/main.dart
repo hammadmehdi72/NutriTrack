@@ -1,0 +1,71 @@
+﻿import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'services/auth_service.dart';
+import 'services/database_service.dart';
+import 'services/storage_service.dart';
+import 'services/preference_service.dart';
+import 'services/api_service.dart';
+import 'screens/splash_screen.dart';
+import 'utils/constants.dart';
+import 'utils/theme.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Attempt Firebase initialization
+  try {
+    await Firebase.initializeApp();
+  } catch (e) {
+    debugPrint('Firebase not initialized: . Using local offline storage fallback.');
+  }
+
+  // Pre-initialize services
+  final prefService = PreferenceService();
+  await prefService.initialize();
+
+  final authService = AuthService();
+  await authService.initialize();
+
+  final storageService = StorageService();
+  await storageService.initialize();
+
+  final dbService = DatabaseService();
+  await dbService.initialize(authService.currentUserId);
+
+  // Wire auth changes to DB user scope
+  authService.authStateChanges.listen((userId) {
+    dbService.updateUserId(userId);
+  });
+
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<PreferenceService>.value(value: prefService),
+        ChangeNotifierProvider<AuthService>.value(value: authService),
+        ChangeNotifierProvider<StorageService>.value(value: storageService),
+        ChangeNotifierProvider<DatabaseService>.value(value: dbService),
+        ChangeNotifierProvider<ApiService>(create: (_) => ApiService()),
+      ],
+      child: const NutriTrackApp(),
+    ),
+  );
+}
+
+class NutriTrackApp extends StatelessWidget {
+  const NutriTrackApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final prefService = Provider.of<PreferenceService>(context);
+
+    return MaterialApp(
+      title: AppConstants.appName,
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: prefService.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+      home: const SplashScreen(),
+    );
+  }
+}

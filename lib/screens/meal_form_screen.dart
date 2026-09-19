@@ -1,0 +1,402 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
+import '../models/meal_item.dart';
+import '../services/auth_service.dart';
+import '../services/database_service.dart';
+import '../services/storage_service.dart';
+import '../utils/constants.dart';
+import '../utils/validators.dart';
+import '../widgets/custom_button.dart';
+import '../widgets/custom_text_field.dart';
+
+class MealFormScreen extends StatefulWidget {
+  final MealItem? existingMeal;
+
+  const MealFormScreen({super.key, this.existingMeal});
+
+  @override
+  State<MealFormScreen> createState() => _MealFormScreenState();
+}
+
+class _MealFormScreenState extends State<MealFormScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  late TextEditingController _nameController;
+  late TextEditingController _caloriesController;
+  late TextEditingController _proteinController;
+  late TextEditingController _carbsController;
+  late TextEditingController _fatController;
+  late TextEditingController _notesController;
+
+  String _selectedCategory = 'Breakfast';
+  bool _isFavorite = false;
+  XFile? _selectedImageFile;
+  String? _existingImageUrl;
+  String? _existingLocalPath;
+  bool _isSubmitting = false;
+
+  bool get _isEditing => widget.existingMeal != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final m = widget.existingMeal;
+    _nameController = TextEditingController(text: m?.name ?? '');
+    _caloriesController = TextEditingController(text: m != null ? m.calories.toString() : '');
+    _proteinController = TextEditingController(text: m != null && m.protein > 0 ? m.protein.toString() : '');
+    _carbsController = TextEditingController(text: m != null && m.carbs > 0 ? m.carbs.toString() : '');
+    _fatController = TextEditingController(text: m != null && m.fat > 0 ? m.fat.toString() : '');
+    _notesController = TextEditingController(text: m?.notes ?? '');
+    _selectedCategory = m?.category ?? 'Breakfast';
+    _isFavorite = m?.isFavorite ?? false;
+    _existingImageUrl = m?.imageUrl;
+    _existingLocalPath = m?.localImagePath;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _caloriesController.dispose();
+    _proteinController.dispose();
+    _carbsController.dispose();
+    _fatController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    final storageService = Provider.of<StorageService>(context, listen: false);
+    final picked = await storageService.pickImage(source: source);
+    if (picked != null) {
+      setState(() {
+        _selectedImageFile = picked;
+      });
+    }
+  }
+
+  void _showImageSourceDialog() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 20.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Add Meal Photo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined, color: AppColors.primary),
+                title: const Text('Take Photo with Camera'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickImage(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined, color: AppColors.secondary),
+                title: const Text('Choose from Device Gallery'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickImage(ImageSource.gallery);
+                },
+              ),
+              if (_selectedImageFile != null || _existingImageUrl != null || _existingLocalPath != null)
+                ListTile(
+                  leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                  title: const Text('Remove Current Photo', style: TextStyle(color: Colors.redAccent)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    setState(() {
+                      _selectedImageFile = null;
+                      _existingImageUrl = null;
+                      _existingLocalPath = null;
+                    });
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _saveMeal() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isSubmitting = true);
+
+    try {
+      final authService = Provider.of<AuthService>(context, listen: false);
+      final dbService = Provider.of<DatabaseService>(context, listen: false);
+      final storageService = Provider.of<StorageService>(context, listen: false);
+
+      final userId = authService.currentUserId ?? 'guest';
+      final mealId = widget.existingMeal?.id ?? const Uuid().v4();
+
+      String? finalImageUrl = _existingImageUrl;
+      String? finalLocalPath = _existingLocalPath;
+
+      // Handle image upload if a new photo was selected
+      if (_selectedImageFile != null) {
+        final uploaded = await storageService.uploadMealImage(
+          userId: userId,
+          mealId: mealId,
+          file: _selectedImageFile!,
+        );
+        if (uploaded != null && uploaded.startsWith('http')) {
+          finalImageUrl = uploaded;
+        } else {
+          finalLocalPath = _selectedImageFile!.path;
+        }
+      }
+
+      final mealItem = MealItem(
+        id: mealId,
+        userId: userId,
+        name: _nameController.text.trim(),
+        calories: int.parse(_caloriesController.text.trim()),
+        protein: double.tryParse(_proteinController.text.trim()) ?? 0.0,
+        carbs: double.tryParse(_carbsController.text.trim()) ?? 0.0,
+        fat: double.tryParse(_fatController.text.trim()) ?? 0.0,
+        category: _selectedCategory,
+        imageUrl: finalImageUrl,
+        localImagePath: finalLocalPath,
+        notes: _notesController.text.trim(),
+        isFavorite: _isFavorite,
+        createdAt: widget.existingMeal?.createdAt ?? DateTime.now(),
+      );
+
+      if (_isEditing) {
+        await dbService.updateMeal(mealItem);
+      } else {
+        await dbService.addMeal(mealItem);
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_isEditing ? 'Meal updated successfully!' : 'Meal added to diary!'),
+          backgroundColor: AppColors.primary,
+        ),
+      );
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error saving meal: '),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Edit Meal' : 'Log New Meal'),
+        actions: [
+          IconButton(
+            icon: Icon(
+              _isFavorite ? Icons.favorite : Icons.favorite_border,
+              color: _isFavorite ? Colors.redAccent : null,
+            ),
+            onPressed: () => setState(() => _isFavorite = !_isFavorite),
+            tooltip: 'Toggle Favorite',
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20.0),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Media / Photo Section
+                Center(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: _showImageSourceDialog,
+                    child: Container(
+                      width: double.infinity,
+                      height: 180,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.grey.shade300, style: BorderStyle.solid),
+                      ),
+                      child: _buildImagePreview(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: _showImageSourceDialog,
+                    icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                    label: Text(
+                      _selectedImageFile != null || _existingImageUrl != null || _existingLocalPath != null
+                          ? 'Change Photo'
+                          : 'Add Meal Photo (Camera/Gallery)',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Meal Name
+                CustomTextField(
+                  controller: _nameController,
+                  label: 'Meal Name *',
+                  hint: 'e.g. Avocado Toast with Poached Egg',
+                  prefixIcon: Icons.restaurant,
+                  validator: (v) => AppValidators.validateRequired(v, 'Meal name'),
+                ),
+                const SizedBox(height: 16),
+
+                // Category Selector
+                const Text('Category', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: AppConstants.mealCategories.map((cat) {
+                    final isSelected = _selectedCategory == cat;
+                    return ChoiceChip(
+                      label: Text(cat),
+                      selected: isSelected,
+                      onSelected: (selected) {
+                        if (selected) setState(() => _selectedCategory = cat);
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 20),
+
+                // Nutritional Values
+                Row(
+                  children: [
+                    Expanded(
+                      child: CustomTextField(
+                        controller: _caloriesController,
+                        label: 'Calories (kcal) *',
+                        hint: 'e.g. 450',
+                        prefixIcon: Icons.local_fire_department_outlined,
+                        keyboardType: TextInputType.number,
+                        validator: (v) => AppValidators.validatePositiveNumber(v, 'Calories'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Macronutrients Row
+                const Text('Macronutrients (Optional)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: CustomTextField(
+                        controller: _proteinController,
+                        label: 'Protein (g)',
+                        hint: '0',
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: CustomTextField(
+                        controller: _carbsController,
+                        label: 'Carbs (g)',
+                        hint: '0',
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: CustomTextField(
+                        controller: _fatController,
+                        label: 'Fat (g)',
+                        hint: '0',
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Notes
+                CustomTextField(
+                  controller: _notesController,
+                  label: 'Notes & Recipe',
+                  hint: 'Add ingredients, preparation notes, or location...',
+                  prefixIcon: Icons.notes_outlined,
+                  maxLines: 3,
+                ),
+                const SizedBox(height: 28),
+
+                // Submit Button
+                CustomButton(
+                  text: _isEditing ? 'Save Changes' : 'Add to Diary',
+                  isLoading: _isSubmitting,
+                  icon: Icons.check_circle_outline,
+                  onPressed: _saveMeal,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildImagePreview() {
+    if (_selectedImageFile != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: kIsWeb
+            ? Image.network(_selectedImageFile!.path, fit: BoxFit.cover, width: double.infinity)
+            : Image.file(File(_selectedImageFile!.path), fit: BoxFit.cover, width: double.infinity),
+      );
+    }
+
+    if (_existingImageUrl != null && _existingImageUrl!.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Image.network(_existingImageUrl!, fit: BoxFit.cover, width: double.infinity),
+      );
+    }
+
+    if (!kIsWeb && _existingLocalPath != null && _existingLocalPath!.isNotEmpty) {
+      final file = File(_existingLocalPath!);
+      if (file.existsSync()) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Image.file(file, fit: BoxFit.cover, width: double.infinity),
+        );
+      }
+    }
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.camera_alt_outlined, size: 48, color: Colors.grey.shade400),
+        const SizedBox(height: 8),
+        Text('Tap to take photo or choose image', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+      ],
+    );
+  }
+}
