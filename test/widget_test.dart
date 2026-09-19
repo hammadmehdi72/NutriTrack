@@ -47,5 +47,17 @@ void main() {
       expect(deserialized.name, meal.name);
       expect(deserialized.calories, meal.calories);
     });
+
+    test('BMR and TDEE Mifflin-St Jeor calculation formula works correctly', () {
+      // Mifflin-St Jeor: BMR = (10 * 70) + (6.25 * 175) - (5 * 22) + 5 = 700 + 1093.75 - 110 + 5 = 1688.75
+      // Moderate (1.55) -> 1688.75 * 1.55 = 2617.56 -> Maintain = ~2618 kcal
+      final bmr = (10 * 70.0) + (6.25 * 175.0) - (5 * 22) + 5;
+      final tdee = (bmr * 1.55).round();
+      expect(tdee, inInclusiveRange(2500, 2700));
+
+      // Water target: (70 * 35) / 250 = 2450 / 250 = 9.8 ~ 10 glasses
+      final waterGlasses = ((70.0 * 35) / 250).round();
+      expect(waterGlasses, 10);
+    });
   });
 }

@@ -93,6 +93,105 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  void _showBodyStatsDialog(BuildContext context) {
+    final prefService = Provider.of<PreferenceService>(context, listen: false);
+    final ageController = TextEditingController(text: prefService.userAge.toString());
+    final heightController = TextEditingController(text: prefService.userHeightCm.toStringAsFixed(0));
+    final weightController = TextEditingController(text: prefService.userWeightKg.toStringAsFixed(1));
+    String activity = prefService.userActivityLevel;
+    String goal = prefService.userNutritionGoal;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Body Stats & Nutrition Goals'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: ageController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Age', suffixText: 'years'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: heightController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Height', suffixText: 'cm'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: weightController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Weight', suffixText: 'kg'),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: activity,
+                  decoration: const InputDecoration(labelText: 'Activity Level'),
+                  items: const [
+                    DropdownMenuItem(value: 'Sedentary', child: Text('Sedentary (Little/no exercise)')),
+                    DropdownMenuItem(value: 'Light', child: Text('Light (1-3 days/week)')),
+                    DropdownMenuItem(value: 'Moderate', child: Text('Moderate (3-5 days/week)')),
+                    DropdownMenuItem(value: 'Active', child: Text('Active (6-7 days/week)')),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) setDialogState(() => activity = val);
+                  },
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: goal,
+                  decoration: const InputDecoration(labelText: 'Nutrition Goal'),
+                  items: const [
+                    DropdownMenuItem(value: 'Lose Weight', child: Text('Lose Weight (-400 kcal)')),
+                    DropdownMenuItem(value: 'Maintain', child: Text('Maintain Weight (TDEE)')),
+                    DropdownMenuItem(value: 'Gain Muscle', child: Text('Gain Muscle (+400 kcal)')),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) setDialogState(() => goal = val);
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+              onPressed: () async {
+                final age = int.tryParse(ageController.text);
+                final height = double.tryParse(heightController.text);
+                final weight = double.tryParse(weightController.text);
+                if (age != null && height != null && weight != null) {
+                  await prefService.updateBodyStats(
+                    age: age,
+                    heightCm: height,
+                    weightKg: weight,
+                    activityLevel: activity,
+                    nutritionGoal: goal,
+                  );
+                  if (ctx.mounted) {
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('✨ Targets updated! Daily Goal: ${prefService.dailyCalorieGoal} kcal, Water: ${prefService.waterTargetGlasses} glasses'),
+                        backgroundColor: AppColors.primary,
+                      ),
+                    );
+                  }
+                }
+              },
+              child: const Text('Calculate & Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _shareDailyReport(BuildContext context) {
     final dbService = Provider.of<DatabaseService>(context, listen: false);
     final prefService = Provider.of<PreferenceService>(context, listen: false);
@@ -252,6 +351,55 @@ class ProfileScreen extends StatelessWidget {
                           Text(email, style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
                         ],
                       ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.monitor_weight_outlined, color: AppColors.primary),
+                            SizedBox(width: 8),
+                            Text(
+                              'Personal Health & Body Stats',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            ),
+                          ],
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined, size: 20, color: AppColors.primary),
+                          tooltip: 'Update Stats',
+                          onPressed: () => _showBodyStatsDialog(context),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _buildStatChip('Age', '${prefService.userAge} yrs'),
+                        _buildStatChip('Height', '${prefService.userHeightCm.toStringAsFixed(0)} cm'),
+                        _buildStatChip('Weight', '${prefService.userWeightKg.toStringAsFixed(1)} kg'),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _buildStatChip('Activity', prefService.userActivityLevel),
+                        _buildStatChip('Goal', prefService.userNutritionGoal),
+                        _buildStatChip('Hydration', '${prefService.waterTargetGlasses} glasses'),
+                      ],
                     ),
                   ],
                 ),
@@ -443,6 +591,16 @@ class ProfileScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildStatChip(String label, String value) {
+    return Column(
+      children: [
+        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        const SizedBox(height: 2),
+        Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+      ],
     );
   }
 }

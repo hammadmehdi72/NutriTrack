@@ -10,13 +10,15 @@ import '../services/database_service.dart';
 import '../services/storage_service.dart';
 import '../utils/constants.dart';
 import '../utils/validators.dart';
+import '../widgets/ai_food_scanner_dialog.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
 
 class MealFormScreen extends StatefulWidget {
   final MealItem? existingMeal;
+  final String? initialCategory;
 
-  const MealFormScreen({super.key, this.existingMeal});
+  const MealFormScreen({super.key, this.existingMeal, this.initialCategory});
 
   @override
   State<MealFormScreen> createState() => _MealFormScreenState();
@@ -51,10 +53,40 @@ class _MealFormScreenState extends State<MealFormScreen> {
     _carbsController = TextEditingController(text: m != null && m.carbs > 0 ? m.carbs.toString() : '');
     _fatController = TextEditingController(text: m != null && m.fat > 0 ? m.fat.toString() : '');
     _notesController = TextEditingController(text: m?.notes ?? '');
-    _selectedCategory = m?.category ?? 'Breakfast';
+    _selectedCategory = m?.category ?? widget.initialCategory ?? 'Breakfast';
     _isFavorite = m?.isFavorite ?? false;
     _existingImageUrl = m?.imageUrl;
     _existingLocalPath = m?.localImagePath;
+  }
+
+  Future<void> _openAiScanner() async {
+    final result = await showDialog<AiFoodResult>(
+      context: context,
+      builder: (ctx) => const AiFoodScannerDialog(),
+    );
+    if (result != null) {
+      setState(() {
+        _nameController.text = result.foodName;
+        _caloriesController.text = result.calories.toString();
+        _proteinController.text = result.protein.toString();
+        _carbsController.text = result.carbs.toString();
+        _fatController.text = result.fat.toString();
+        _selectedCategory = result.category;
+        if (result.imagePath != null) {
+          _selectedImageFile = XFile(result.imagePath!);
+        } else if (result.imageUrl != null) {
+          _existingImageUrl = result.imageUrl;
+        }
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('✨ AI recognized ${result.foodName}! Form pre-filled.'),
+            backgroundColor: AppColors.primary,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -92,6 +124,16 @@ class _MealFormScreenState extends State<MealFormScreen> {
             children: [
               const Text('Add Meal Photo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.auto_awesome, color: AppColors.accent),
+                title: const Text('AI Food Recognition Scanner'),
+                subtitle: const Text('Auto-detect meal photo and estimate macros'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openAiScanner();
+                },
+              ),
+              const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.camera_alt_outlined, color: AppColors.primary),
                 title: const Text('Take Photo with Camera'),
@@ -210,6 +252,11 @@ class _MealFormScreenState extends State<MealFormScreen> {
         title: Text(_isEditing ? 'Edit Meal' : 'Log New Meal'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.auto_awesome, color: AppColors.primary),
+            onPressed: _openAiScanner,
+            tooltip: 'AI Food Scanner',
+          ),
+          IconButton(
             icon: Icon(
               _isFavorite ? Icons.favorite : Icons.favorite_border,
               color: _isFavorite ? Colors.redAccent : null,
@@ -227,6 +274,50 @@ class _MealFormScreenState extends State<MealFormScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // AI Fast Scanner Banner
+                InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: _openAiScanner,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.auto_awesome, color: Colors.white, size: 20),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'AI Food Recognition Scanner',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.primaryDark),
+                              ),
+                              Text(
+                                'Snap a photo to auto-fill meal & estimated macros',
+                                style: TextStyle(fontSize: 12, color: Colors.grey),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.arrow_forward_ios, size: 14, color: AppColors.primary),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
                 // Media / Photo Section
                 Center(
                   child: InkWell(

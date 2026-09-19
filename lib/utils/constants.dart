@@ -40,6 +40,14 @@ class AppConstants {
   static const String prefKeyUserPhoto = 'nutritrack_user_photo';
   static const String prefKeyCurrentUserId = 'nutritrack_current_user_id';
   static const String prefKeyCurrentUserEmail = 'nutritrack_current_user_email';
+  static const String prefKeyWaterGlasses = 'nutritrack_water_glasses';
+  static const String prefKeyWaterDate = 'nutritrack_water_date';
+  static const String prefKeyWaterTarget = 'nutritrack_water_target';
+  static const String prefKeyUserAge = 'nutritrack_user_age';
+  static const String prefKeyUserHeight = 'nutritrack_user_height';
+  static const String prefKeyUserWeight = 'nutritrack_user_weight';
+  static const String prefKeyUserActivity = 'nutritrack_user_activity';
+  static const String prefKeyUserGoal = 'nutritrack_user_goal';
 }
 
 class AppColors {

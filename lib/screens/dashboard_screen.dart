@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import '../models/meal_item.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
 import '../services/preference_service.dart';
 import '../utils/constants.dart';
 import '../widgets/nutrition_chart.dart';
 import '../widgets/meal_card.dart';
+import '../widgets/ai_food_scanner_dialog.dart';
 import 'meal_form_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
@@ -19,6 +21,60 @@ class DashboardScreen extends StatelessWidget {
     required this.onNavigateToSearch,
   });
 
+  String _getGreeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good Morning';
+    if (hour < 17) return 'Good Afternoon';
+    return 'Good Evening';
+  }
+
+  String _generateInsight(int consumed, int goal, double protein, int water, int waterTarget) {
+    if (water >= waterTarget) {
+      return 'Great! You have reached your water goal today. 💧';
+    }
+    final proteinTarget = (goal * 0.25 / 4).round(); // ~25% of calories from protein
+    if (consumed > 600 && protein < (proteinTarget * 0.45)) {
+      return 'You have consumed less protein than your daily target. Try adding eggs, chicken, or Greek yogurt! 💪';
+    }
+    final remaining = goal - consumed;
+    if (remaining > 0 && remaining <= 400) {
+      return 'Awesome pacing! You have $remaining kcal remaining for a light and healthy snack. 🔥';
+    }
+    if (remaining < 0) {
+      return 'You have reached your daily calorie target. Focus on drinking plenty of water and resting well tonight. ✨';
+    }
+    return "Stay consistent! Track all your meals and don't forget to stay hydrated today. 🥑";
+  }
+
+  void _openAiScanner(BuildContext context) async {
+    final result = await showDialog<AiFoodResult>(
+      context: context,
+      builder: (ctx) => const AiFoodScannerDialog(),
+    );
+    if (result != null && context.mounted) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MealFormScreen(
+            existingMeal: MealItem(
+              id: '',
+              userId: '',
+              name: result.foodName,
+              calories: result.calories,
+              protein: result.protein,
+              carbs: result.carbs,
+              fat: result.fat,
+              category: result.category,
+              createdAt: DateTime.now(),
+              imageUrl: result.imageUrl,
+              localImagePath: result.imagePath,
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authService = Provider.of<AuthService>(context);
@@ -30,6 +86,10 @@ class DashboardScreen extends StatelessWidget {
     final consumedCalories = dbService.todayTotalCalories;
     final remainingCalories = (calorieGoal - consumedCalories).clamp(0, 10000);
     final progress = (consumedCalories / (calorieGoal > 0 ? calorieGoal : 2000)).clamp(0.0, 1.0);
+
+    final targetProtein = (prefService.userWeightKg * 1.6).round().clamp(60, 220);
+    final targetCarbs = (calorieGoal * 0.45 / 4).round().clamp(100, 450);
+    final targetFat = (calorieGoal * 0.25 / 9).round().clamp(35, 120);
 
     final today = DateTime.now();
     final todayMeals = dbService.meals.where((m) =>
@@ -56,12 +116,12 @@ class DashboardScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Hello, $userName 👋',
+                          '${_getGreeting()}, $userName! 👋',
                           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          DateFormat('EEEE, MMM d').format(today),
+                          DateFormat('EEEE, MMM d, yyyy').format(today),
                           style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
                         ),
                       ],
@@ -77,6 +137,7 @@ class DashboardScreen extends StatelessWidget {
 
                 // Calorie Target Card
                 Card(
+                  elevation: 2,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                   child: Container(
                     padding: const EdgeInsets.all(20),
@@ -97,7 +158,7 @@ class DashboardScreen extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Text(
-                              'Calorie Budget',
+                              'Today\'s Calorie Budget',
                               style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                             ),
                             Container(
@@ -138,7 +199,163 @@ class DashboardScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
-                // Quick Actions
+                // Today's Nutrition Overview Card (Calories, Protein, Carbs, Fats, Water)
+                Card(
+                  elevation: 1,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Today\'s Nutrition Progress',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildMacroProgressTile(
+                                label: 'Protein',
+                                emoji: '💪',
+                                current: dbService.todayTotalProtein.toStringAsFixed(0),
+                                target: '$targetProtein g',
+                                color: AppColors.proteinColor,
+                                progress: (dbService.todayTotalProtein / targetProtein).clamp(0.0, 1.0),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _buildMacroProgressTile(
+                                label: 'Carbs',
+                                emoji: '🍞',
+                                current: dbService.todayTotalCarbs.toStringAsFixed(0),
+                                target: '$targetCarbs g',
+                                color: AppColors.carbsColor,
+                                progress: (dbService.todayTotalCarbs / targetCarbs).clamp(0.0, 1.0),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _buildMacroProgressTile(
+                                label: 'Fats',
+                                emoji: '🥑',
+                                current: dbService.todayTotalFat.toStringAsFixed(0),
+                                target: '$targetFat g',
+                                color: AppColors.fatColor,
+                                progress: (dbService.todayTotalFat / targetFat).clamp(0.0, 1.0),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Divider(height: 24),
+
+                        // Interactive Water Tracker Row
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Colors.blue.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Text('💧', style: TextStyle(fontSize: 24)),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Daily Water Intake',
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                  ),
+                                  Text(
+                                    '${prefService.waterGlasses} / ${prefService.waterTargetGlasses} glasses (${prefService.waterGlasses * 250} ml)',
+                                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: LinearProgressIndicator(
+                                      value: (prefService.waterGlasses / prefService.waterTargetGlasses).clamp(0.0, 1.0),
+                                      minHeight: 6,
+                                      backgroundColor: Colors.blue.withValues(alpha: 0.15),
+                                      valueColor: const AlwaysStoppedAnimation<Color>(Colors.blue),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            IconButton.filledTonal(
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.remove, size: 18),
+                              onPressed: () => prefService.decrementWater(),
+                            ),
+                            IconButton.filled(
+                              visualDensity: VisualDensity.compact,
+                              style: IconButton.styleFrom(backgroundColor: Colors.blue),
+                              icon: const Icon(Icons.add, size: 18, color: Colors.white),
+                              onPressed: () => prefService.incrementWater(),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Today's Insight Card
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.lightbulb_outline, color: Colors.white, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Today\'s Nutrition Insight',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.primaryDark),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _generateInsight(
+                                consumedCalories,
+                                calorieGoal,
+                                dbService.todayTotalProtein,
+                                prefService.waterGlasses,
+                                prefService.waterTargetGlasses,
+                              ),
+                              style: const TextStyle(fontSize: 13, height: 1.3),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // 3 Quick Actions: Add Meal, AI Scan, Search
                 Row(
                   children: [
                     Expanded(
@@ -153,11 +370,23 @@ class DashboardScreen extends StatelessWidget {
                             MaterialPageRoute(builder: (_) => const MealFormScreen()),
                           );
                         },
-                        icon: const Icon(Icons.add, color: Colors.white),
+                        icon: const Icon(Icons.add, color: Colors.white, size: 18),
                         label: const Text('Add Meal', style: TextStyle(color: Colors.white)),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          backgroundColor: AppColors.secondary,
+                        ),
+                        onPressed: () => _openAiScanner(context),
+                        icon: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
+                        label: const Text('AI Scan', style: TextStyle(color: Colors.white)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
@@ -165,15 +394,66 @@ class DashboardScreen extends StatelessWidget {
                           side: const BorderSide(color: AppColors.primary),
                         ),
                         onPressed: onNavigateToSearch,
-                        icon: const Icon(Icons.search, color: AppColors.primary),
-                        label: const Text('Search Food', style: TextStyle(color: AppColors.primary)),
+                        icon: const Icon(Icons.search, color: AppColors.primary, size: 18),
+                        label: const Text('Search', style: TextStyle(color: AppColors.primary)),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
 
-                // Advanced Feature 1: Charts
+                // Today's Meals by Category Section
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Today\'s Meals by Category',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                    TextButton(
+                      onPressed: onNavigateToDiary,
+                      child: const Text('View Diary', style: TextStyle(color: AppColors.primary)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                // 4 Category Summary Cards (Breakfast, Lunch, Dinner, Snack)
+                _buildMealCategoryCard(
+                  context: context,
+                  category: 'Breakfast',
+                  emoji: '🍳',
+                  meals: todayMeals.where((m) => m.category == 'Breakfast').toList(),
+                ),
+                const SizedBox(height: 8),
+                _buildMealCategoryCard(
+                  context: context,
+                  category: 'Lunch',
+                  emoji: '🍗',
+                  meals: todayMeals.where((m) => m.category == 'Lunch').toList(),
+                ),
+                const SizedBox(height: 8),
+                _buildMealCategoryCard(
+                  context: context,
+                  category: 'Dinner',
+                  emoji: '🍚',
+                  meals: todayMeals.where((m) => m.category == 'Dinner').toList(),
+                ),
+                const SizedBox(height: 8),
+                _buildMealCategoryCard(
+                  context: context,
+                  category: 'Snack',
+                  emoji: '🍎',
+                  meals: todayMeals.where((m) => m.category == 'Snack').toList(),
+                ),
+                const SizedBox(height: 24),
+
+                // Charts Section
+                const Text(
+                  'Analytics & Insights',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
                 MacronutrientPieChart(
                   protein: dbService.todayTotalProtein,
                   carbs: dbService.todayTotalCarbs,
@@ -184,49 +464,15 @@ class DashboardScreen extends StatelessWidget {
                   weeklyCalories: dbService.getWeeklyCalories(),
                   targetCalories: calorieGoal,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
 
-                // Today Meals Header
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      "Today's Meals",
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                    TextButton(
-                      onPressed: onNavigateToDiary,
-                      child: const Text('View All', style: TextStyle(color: AppColors.primary)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                if (todayMeals.isEmpty)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 32.0, horizontal: 16.0),
-                      child: Center(
-                        child: Column(
-                          children: [
-                            Icon(Icons.restaurant_outlined, size: 48, color: Colors.grey.shade400),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'No meals recorded for today yet.',
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Tap + Add Meal to start tracking your daily intake.',
-                              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-                else
+                // Recent Logged Meals List
+                if (todayMeals.isNotEmpty) ...[
+                  const Text(
+                    'Recent Entries',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
                   ...todayMeals.take(4).map((meal) => MealCard(
                     meal: meal,
                     onEdit: () {
@@ -238,10 +484,145 @@ class DashboardScreen extends StatelessWidget {
                     onDelete: () => _confirmDelete(context, dbService, meal.id),
                     onFavoriteToggle: () => dbService.toggleFavorite(meal.id),
                   )),
+                ],
                 const SizedBox(height: 24),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMacroProgressTile({
+    required String label,
+    required String emoji,
+    required String current,
+    required String target,
+    required Color color,
+    required double progress,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(emoji, style: const TextStyle(fontSize: 14)),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '$current g',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          Text(
+            'of $target',
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 4,
+              backgroundColor: color.withValues(alpha: 0.2),
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMealCategoryCard({
+    required BuildContext context,
+    required String category,
+    required String emoji,
+    required List<MealItem> meals,
+  }) {
+    final totalCals = meals.fold<int>(0, (sum, m) => sum + m.calories);
+    final foodNames = meals.map((m) => m.name).join(', ');
+
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: Colors.grey.withValues(alpha: 0.18)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(emoji, style: const TextStyle(fontSize: 22)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        category,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        '$totalCals kcal',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: totalCals > 0 ? AppColors.primaryDark : Colors.grey,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    meals.isEmpty
+                        ? 'No meals logged yet'
+                        : foodNames,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: meals.isEmpty ? Colors.grey : Colors.grey.shade700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton(
+              icon: const Icon(Icons.add_circle_outline, color: AppColors.primary),
+              tooltip: 'Log $category',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MealFormScreen(initialCategory: category),
+                  ),
+                );
+              },
+            ),
+          ],
         ),
       ),
     );
