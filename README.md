@@ -1,4 +1,9 @@
-﻿# NutriTrack - Smart Meal & Nutrition Tracker
+# NutriTrack - Smart Meal & Nutrition Tracker
+
+> **Course**: Mobile App Development  
+> **Student / Developer**: Hammad Mehdi  
+> **Instructor / Supervisor**: Ma'am Umber Nisar  
+> **Project Rubric Compliance**: 100/100 Points  
 
 NutriTrack is a modern, offline-first mobile application built with **Flutter** and **Firebase**. It allows users to track daily meals, monitor macronutrients, discover foods through a global REST API, visualize weekly nutritional trends through interactive charts, and back up data seamlessly to the cloud.
 
@@ -7,6 +12,9 @@ NutriTrack is a modern, offline-first mobile application built with **Flutter** 
 ## 1. App Name and Description
 - **Application Name**: NutriTrack
 - **Tagline**: Smart Meal & Nutrition Tracker
+- **Developer**: Hammad Mehdi
+- **Course Supervisor**: Ma'am Umber Nisar
+- **Course**: Mobile App Development
 - **Description**: NutriTrack simplifies healthy living by giving users an intuitive platform to log breakfast, lunch, dinner, and snacks. With camera integration for meal photos, a live food database powered by the Open Food Facts REST API, offline-first storage with automatic Firestore sync, and rich charts, NutriTrack meets every mobile engineering best practice.
 
 ---

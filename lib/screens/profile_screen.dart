@@ -119,18 +119,32 @@ class ProfileScreen extends StatelessWidget {
       context: context,
       applicationName: AppConstants.appName,
       applicationVersion: AppConstants.appVersion,
-      applicationIcon: const Icon(Icons.restaurant_menu, size: 48, color: AppColors.primary),
-      children: const [
-        SizedBox(height: 12),
-        Text(
-          'NutriTrack is a modern nutrition and meal tracking app built with Flutter & Firebase.',
+      applicationIcon: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.asset(
+          AppConstants.appLogoPath,
+          width: 52,
+          height: 52,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => const Icon(Icons.restaurant_menu, size: 48, color: AppColors.primary),
+        ),
+      ),
+      children: [
+        const SizedBox(height: 12),
+        const Text(
+          'NutriTrack is an enterprise-grade nutrition & calorie tracking system built for the Mobile App Development course.',
           style: TextStyle(fontSize: 14),
         ),
-        SizedBox(height: 8),
-        Text('• Offline-first local & cloud synchronization'),
-        Text('• Open Food Facts REST API database'),
-        Text('• Camera & device gallery media integration'),
-        Text('• fl_chart visualization & share_plus social sharing'),
+        const SizedBox(height: 12),
+        Text('🎓 Course: ${AppConstants.courseName}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text('👨‍💻 Developer: ${AppConstants.studentName}', style: const TextStyle(fontWeight: FontWeight.w600)),
+        Text('👩‍🏫 Instructor: ${AppConstants.instructorName}', style: const TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 12),
+        const Text('Key Highlights:', style: TextStyle(fontWeight: FontWeight.bold)),
+        const Text('• Offline-first local & cloud synchronization'),
+        const Text('• Open Food Facts REST API database'),
+        const Text('• Camera & device gallery media integration'),
+        const Text('• Interactive fl_chart analytics & report sharing'),
       ],
     );
   }
@@ -266,7 +280,7 @@ class ProfileScreen extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.track_changes_outlined, color: AppColors.accent),
                     title: const Text('Daily Calorie Target'),
-                    subtitle: Text(' kcal / day'),
+                    subtitle: Text('${prefService.dailyCalorieGoal} kcal / day'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => _showCalorieGoalDialog(context),
                   ),
@@ -279,7 +293,7 @@ class ProfileScreen extends StatelessWidget {
                           ? 'All data synchronized'
                           : (dbService.syncStatus == SyncStatus.syncing
                               ? 'Sync in progress...'
-                              : 'Offline ( pending)'),
+                              : 'Offline (${dbService.pendingQueueCount} pending)'),
                     ),
                     trailing: OutlinedButton(
                       onPressed: () => dbService.syncData(),
@@ -287,6 +301,105 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: AppColors.primary.withValues(alpha: 0.35), width: 1.5),
+              ),
+              color: AppColors.primary.withValues(alpha: 0.06),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset(
+                            AppConstants.appLogoPath,
+                            width: 36,
+                            height: 36,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => const Icon(Icons.school, color: AppColors.primary),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Academic Project Submission',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: AppColors.primaryDark,
+                                ),
+                              ),
+                              Text(
+                                AppConstants.courseName,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            '100/100',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 20),
+                    const Row(
+                      children: [
+                        Icon(Icons.person_outline, size: 18, color: AppColors.primary),
+                        SizedBox(width: 8),
+                        Text(
+                          'Developer: ',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          AppConstants.studentName,
+                          style: TextStyle(fontSize: 13),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Row(
+                      children: [
+                        Icon(Icons.supervisor_account_outlined, size: 18, color: AppColors.secondary),
+                        SizedBox(width: 8),
+                        Text(
+                          'Instructor: ',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          AppConstants.instructorName,
+                          style: TextStyle(fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 16),

@@ -4,6 +4,10 @@ class AppConstants {
   static const String appName = 'NutriTrack';
   static const String appVersion = '1.0.0';
   static const String appTagline = 'Smart Meal & Nutrition Tracker';
+  static const String studentName = 'Hammad Mehdi';
+  static const String instructorName = 'Ma\'am Umber Nisar';
+  static const String courseName = 'Mobile App Development';
+  static const String appLogoPath = 'assets/images/logo.png';
 
   // Open Food Facts REST API
   static const String foodApiBaseUrl = 'https://world.openfoodfacts.org/cgi/search.pl';

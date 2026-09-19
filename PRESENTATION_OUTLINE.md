@@ -1,10 +1,11 @@
-﻿# NutriTrack Presentation Deck (12 Slides)
+# NutriTrack Presentation Deck (12 Slides)
 
 ### Slide 1: Title & Overview
 - **App Name**: NutriTrack - Smart Meal & Nutrition Tracker
-- **Subtitle**: Mobile Application Development Final Project
-- **Presenter**: [Your Name & Student ID]
-- **Technology**: Flutter 3.x, Dart, Firebase, Open Food Facts REST API
+- **Course**: Mobile App Development
+- **Student / Presenter**: Hammad Mehdi
+- **Course Supervisor / Instructor**: Ma'am Umber Nisar
+- **Technology**: Flutter 3.x, Dart, Firebase, Open Food Facts REST API, fl_chart, share_plus
 
 ### Slide 2: Problem Statement & Motivation
 - Nutrition tracking often suffers from tedious manual data entry and loss of records in low-connectivity areas.
