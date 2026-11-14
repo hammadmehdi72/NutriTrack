@@ -24,6 +24,7 @@ class PreferenceService extends ChangeNotifier {
   double _userWeightKg = 70.0;
   String _userActivityLevel = 'Moderate'; // Sedentary, Light, Moderate, Active
   String _userNutritionGoal = 'Maintain'; // Lose Weight, Maintain, Gain Muscle
+  String _geminiApiKey = '';
 
   bool get isDarkMode => _isDarkMode;
   int get dailyCalorieGoal => _dailyCalorieGoal;
@@ -31,6 +32,8 @@ class PreferenceService extends ChangeNotifier {
   String get unitSystem => _unitSystem;
   String get userName => _userName;
   String? get userPhoto => _userPhoto;
+  String get geminiApiKey => _geminiApiKey;
+  bool get hasGeminiApiKey => _geminiApiKey.trim().isNotEmpty;
 
   int get waterGlasses => _waterGlasses;
   int get waterTargetGlasses => _waterTargetGlasses;
@@ -70,8 +73,15 @@ class PreferenceService extends ChangeNotifier {
     _userWeightKg = _prefs.getDouble(AppConstants.prefKeyUserWeight) ?? 70.0;
     _userActivityLevel = _prefs.getString(AppConstants.prefKeyUserActivity) ?? 'Moderate';
     _userNutritionGoal = _prefs.getString(AppConstants.prefKeyUserGoal) ?? 'Maintain';
+    _geminiApiKey = _prefs.getString(AppConstants.prefKeyGeminiApiKey) ?? '';
 
     _initialized = true;
+    notifyListeners();
+  }
+
+  Future<void> setGeminiApiKey(String key) async {
+    _geminiApiKey = key.trim();
+    await _prefs.setString(AppConstants.prefKeyGeminiApiKey, _geminiApiKey);
     notifyListeners();
   }
 

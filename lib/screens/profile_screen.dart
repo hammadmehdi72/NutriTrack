@@ -9,6 +9,7 @@ import '../services/database_service.dart';
 import '../services/preference_service.dart';
 import '../services/storage_service.dart';
 import '../utils/constants.dart';
+import '../widgets/brand_logo.dart';
 import 'auth_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -87,6 +88,77 @@ class ProfileScreen extends StatelessWidget {
               }
             },
             child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showGeminiApiKeyDialog(BuildContext context) {
+    final prefService = Provider.of<PreferenceService>(context, listen: false);
+    final controller = TextEditingController(text: prefService.geminiApiKey);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.auto_awesome, color: Colors.purple),
+            SizedBox(width: 8),
+            Text('Gemini Vision AI Key'),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'NutriTrack uses Google Gemini Vision to inspect food photos and detect exact dishes, calories, and macros in real time.',
+                style: TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                decoration: const InputDecoration(
+                  labelText: 'Gemini API Key',
+                  hintText: 'AIzaSy...',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Get your 100% free API key from Google AI Studio:\naistudio.google.com/app/apikey',
+                style: TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          if (prefService.hasGeminiApiKey)
+            TextButton(
+              onPressed: () async {
+                await prefService.setGeminiApiKey('');
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Remove Key', style: TextStyle(color: Colors.redAccent)),
+            ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+            onPressed: () async {
+              await prefService.setGeminiApiKey(controller.text.trim());
+              if (ctx.mounted) {
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('✨ Gemini Vision AI Key saved!'),
+                    backgroundColor: AppColors.primary,
+                  ),
+                );
+              }
+            },
+            child: const Text('Save Key'),
           ),
         ],
       ),
@@ -291,8 +363,11 @@ class ProfileScreen extends StatelessWidget {
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 860),
+            child: Column(
+              children: [
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
@@ -448,6 +523,18 @@ class ProfileScreen extends StatelessWidget {
                       child: const Text('Sync Now'),
                     ),
                   ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.auto_awesome, color: Colors.purple),
+                    title: const Text('Google Gemini Vision AI'),
+                    subtitle: Text(
+                      prefService.hasGeminiApiKey
+                          ? 'API Key configured (Live AI Active)'
+                          : 'Configure free API key for instant multi-modal AI food recognition',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _showGeminiApiKeyDialog(context),
+                  ),
                 ],
               ),
             ),
@@ -466,15 +553,9 @@ class ProfileScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Image.asset(
-                            AppConstants.appLogoPath,
-                            width: 36,
-                            height: 36,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => const Icon(Icons.school, color: AppColors.primary),
-                          ),
+                        const NutriTrackBrandLogo(
+                          size: LogoSize.small,
+                          showText: false,
                         ),
                         const SizedBox(width: 12),
                         const Expanded(
@@ -591,7 +672,9 @@ class ProfileScreen extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 
   Widget _buildStatChip(String label, String value) {

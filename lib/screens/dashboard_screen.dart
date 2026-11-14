@@ -6,18 +6,19 @@ import '../services/auth_service.dart';
 import '../services/database_service.dart';
 import '../services/preference_service.dart';
 import '../utils/constants.dart';
-import '../widgets/nutrition_chart.dart';
 import '../widgets/meal_card.dart';
 import '../widgets/ai_food_scanner_dialog.dart';
 import 'meal_form_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   final VoidCallback onNavigateToDiary;
+  final VoidCallback onNavigateToAnalytics;
   final VoidCallback onNavigateToSearch;
 
   const DashboardScreen({
     super.key,
     required this.onNavigateToDiary,
+    required this.onNavigateToAnalytics,
     required this.onNavigateToSearch,
   });
 
@@ -105,9 +106,12 @@ class DashboardScreen extends StatelessWidget {
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 860),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                 // Header Greeting
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -448,21 +452,93 @@ class DashboardScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
 
-                // Charts Section
-                const Text(
-                  'Analytics & Insights',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                MacronutrientPieChart(
-                  protein: dbService.todayTotalProtein,
-                  carbs: dbService.todayTotalCarbs,
-                  fat: dbService.todayTotalFat,
-                ),
-                const SizedBox(height: 16),
-                WeeklyCalorieBarChart(
-                  weeklyCalories: dbService.getWeeklyCalories(),
-                  targetCalories: calorieGoal,
+                // Analytics & Insights Quick Overview Card
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(Icons.insights_rounded, color: AppColors.primary, size: 20),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Analytics & Insights',
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                            TextButton.icon(
+                              onPressed: onNavigateToAnalytics,
+                              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                              label: const Text('Full View'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Track your 7-day caloric balance, weekly macronutrient split, and personalized nutrition recommendations.',
+                          style: TextStyle(fontSize: 13, color: Colors.grey.shade600, height: 1.3),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryLight,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Today vs Goal', style: TextStyle(fontSize: 11, color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
+                                    const SizedBox(height: 2),
+                                    Text('$consumedCalories / $calorieGoal kcal', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                                decoration: BoxDecoration(
+                                  color: AppColors.waterBlue.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Hydration Status', style: TextStyle(fontSize: 11, color: AppColors.waterBlue, fontWeight: FontWeight.w600)),
+                                    const SizedBox(height: 2),
+                                    Text('${prefService.waterGlasses} of ${prefService.waterTargetGlasses} glasses', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.waterBlue)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                            ),
+                            icon: const Icon(Icons.bar_chart_rounded, size: 18),
+                            label: const Text('Open Detailed Analytics & Charts', style: TextStyle(fontWeight: FontWeight.bold)),
+                            onPressed: onNavigateToAnalytics,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 24),
 
@@ -485,14 +561,16 @@ class DashboardScreen extends StatelessWidget {
                     onFavoriteToggle: () => dbService.toggleFavorite(meal.id),
                   )),
                 ],
-                const SizedBox(height: 24),
-              ],
+                  const SizedBox(height: 24),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildMacroProgressTile({
     required String label,

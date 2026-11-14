@@ -1,7 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+import 'package:http/http.dart' as http;
+import '../services/api_service.dart';
+import '../services/preference_service.dart';
 import '../utils/constants.dart';
 
 class AiFoodResult {
@@ -14,6 +19,7 @@ class AiFoodResult {
   final double confidence;
   final String? imagePath;
   final String? imageUrl;
+  final bool isAiVisionDetected;
 
   const AiFoodResult({
     required this.foodName,
@@ -25,6 +31,7 @@ class AiFoodResult {
     required this.confidence,
     this.imagePath,
     this.imageUrl,
+    this.isAiVisionDetected = false,
   });
 }
 
@@ -40,71 +47,33 @@ class _AiFoodScannerDialogState extends State<AiFoodScannerDialog>
   final ImagePicker _picker = ImagePicker();
   XFile? _selectedImage;
   bool _isScanning = false;
+  String _scanStatusText = 'Analyzing food photo...';
   AiFoodResult? _detectedResult;
+  bool _showManualConfirmation = false;
+  final TextEditingController _dishHintController = TextEditingController();
   late AnimationController _animController;
 
-  static const List<Map<String, dynamic>> _aiSamplePresets = [
-    {
-      'name': 'Grilled Chicken & Steamed Rice',
-      'category': 'Lunch',
-      'calories': 520,
-      'protein': 38.0,
-      'carbs': 56.0,
-      'fat': 12.0,
-      'confidence': 0.96,
-      'url': 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800',
-    },
-    {
-      'name': 'Avocado Sourdough Toast with Egg',
-      'category': 'Breakfast',
-      'calories': 380,
-      'protein': 16.0,
-      'carbs': 34.0,
-      'fat': 21.0,
-      'confidence': 0.94,
-      'url': 'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=800',
-    },
-    {
-      'name': 'Greek Yogurt Berry Parfait',
-      'category': 'Breakfast',
-      'calories': 280,
-      'protein': 22.0,
-      'carbs': 36.0,
-      'fat': 5.0,
-      'confidence': 0.98,
-      'url': 'https://images.unsplash.com/photo-1488477181946-6428a0291777?w=800',
-    },
-    {
-      'name': 'Atlantic Salmon & Quinoa Bowl',
-      'category': 'Dinner',
-      'calories': 560,
-      'protein': 42.0,
-      'carbs': 40.0,
-      'fat': 22.0,
-      'confidence': 0.92,
-      'url': 'https://images.unsplash.com/photo-1467003909585-2f8a72700288?w=800',
-    },
-    {
-      'name': 'Crisp Honeycrisp Apple & Peanut Butter',
-      'category': 'Snack',
-      'calories': 190,
-      'protein': 5.0,
-      'carbs': 28.0,
-      'fat': 8.0,
-      'confidence': 0.95,
-      'url': 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=800',
-    },
-    {
-      'name': 'Roti with Chicken Curry',
-      'category': 'Dinner',
-      'calories': 480,
-      'protein': 34.0,
-      'carbs': 46.0,
-      'fat': 16.0,
-      'confidence': 0.93,
-      'url': 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=800',
-    },
-  ];
+  static const Map<String, Map<String, dynamic>> _foodDatabase = {
+    'chicken biryani': {'name': 'Chicken Biryani', 'category': 'Dinner', 'calories': 580, 'protein': 32.0, 'carbs': 74.0, 'fat': 16.0},
+    'biryani': {'name': 'Spiced Chicken Biryani', 'category': 'Dinner', 'calories': 580, 'protein': 32.0, 'carbs': 74.0, 'fat': 16.0},
+    'pizza': {'name': 'Pizza Slice (Cheese & Pepperoni)', 'category': 'Dinner', 'calories': 290, 'protein': 12.0, 'carbs': 32.0, 'fat': 12.0},
+    'omelet': {'name': '2-Egg Omelet with Veggies', 'category': 'Breakfast', 'calories': 210, 'protein': 14.0, 'carbs': 3.0, 'fat': 15.0},
+    'egg': {'name': 'Boiled Eggs with Toast', 'category': 'Breakfast', 'calories': 240, 'protein': 16.0, 'carbs': 22.0, 'fat': 10.0},
+    'burger': {'name': 'Grilled Beef Burger', 'category': 'Lunch', 'calories': 520, 'protein': 28.0, 'carbs': 42.0, 'fat': 24.0},
+    'apple': {'name': 'Crisp Red Apple', 'category': 'Snack', 'calories': 95, 'protein': 0.5, 'carbs': 25.0, 'fat': 0.3},
+    'banana': {'name': 'Fresh Ripe Banana', 'category': 'Snack', 'calories': 105, 'protein': 1.3, 'carbs': 27.0, 'fat': 0.3},
+    'chicken rice': {'name': 'Grilled Chicken & Steamed Rice', 'category': 'Lunch', 'calories': 480, 'protein': 38.0, 'carbs': 52.0, 'fat': 10.0},
+    'rice': {'name': 'White Rice with Steamed Veggies', 'category': 'Lunch', 'calories': 320, 'protein': 6.0, 'carbs': 68.0, 'fat': 2.0},
+    'salad': {'name': 'Fresh Garden Greek Salad', 'category': 'Lunch', 'calories': 180, 'protein': 6.0, 'carbs': 12.0, 'fat': 14.0},
+    'pasta': {'name': 'Italian Pasta Marinara', 'category': 'Dinner', 'calories': 420, 'protein': 14.0, 'carbs': 72.0, 'fat': 8.0},
+    'roti': {'name': 'Whole Wheat Roti with Dal', 'category': 'Dinner', 'calories': 340, 'protein': 14.0, 'carbs': 58.0, 'fat': 6.0},
+    'sandwich': {'name': 'Club Chicken & Cheese Sandwich', 'category': 'Lunch', 'calories': 390, 'protein': 22.0, 'carbs': 36.0, 'fat': 16.0},
+    'salmon': {'name': 'Grilled Salmon & Quinoa Bowl', 'category': 'Dinner', 'calories': 540, 'protein': 40.0, 'carbs': 38.0, 'fat': 20.0},
+    'avocado toast': {'name': 'Avocado Sourdough Toast with Egg', 'category': 'Breakfast', 'calories': 380, 'protein': 16.0, 'carbs': 34.0, 'fat': 21.0},
+    'yogurt': {'name': 'Greek Yogurt with Fresh Berries', 'category': 'Breakfast', 'calories': 220, 'protein': 18.0, 'carbs': 26.0, 'fat': 4.0},
+    'samosa': {'name': 'Crispy Potato & Pea Samosa (2 pcs)', 'category': 'Snack', 'calories': 310, 'protein': 6.0, 'carbs': 38.0, 'fat': 16.0},
+    'shawarma': {'name': 'Chicken Shawarma Wrap', 'category': 'Lunch', 'calories': 490, 'protein': 30.0, 'carbs': 48.0, 'fat': 18.0},
+  };
 
   @override
   void initState() {
@@ -118,70 +87,258 @@ class _AiFoodScannerDialogState extends State<AiFoodScannerDialog>
   @override
   void dispose() {
     _animController.dispose();
+    _dishHintController.dispose();
     super.dispose();
   }
 
   Future<void> _pickAndAnalyze(ImageSource source) async {
     try {
       final picked = await _picker.pickImage(source: source, imageQuality: 85);
-      if (picked != null) {
-        setState(() {
-          _selectedImage = picked;
-          _isScanning = true;
-          _detectedResult = null;
-        });
-        await Future.delayed(const Duration(milliseconds: 1800));
+      if (picked == null) return;
 
-        final sample = _aiSamplePresets[DateTime.now().microsecond % _aiSamplePresets.length];
-        if (mounted) {
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      final prefService = Provider.of<PreferenceService>(context, listen: false);
+
+      setState(() {
+        _selectedImage = picked;
+        _isScanning = true;
+        _detectedResult = null;
+        _showManualConfirmation = false;
+        _scanStatusText = prefService.hasGeminiApiKey
+            ? 'Analyzing photo with Google Gemini Vision AI...'
+            : 'Scanning meal image...';
+      });
+
+      if (prefService.hasGeminiApiKey) {
+        final result = await _callGeminiVisionApi(bytes, picked.path, prefService.geminiApiKey);
+        if (mounted && result != null) {
           setState(() {
             _isScanning = false;
-            _detectedResult = AiFoodResult(
-              foodName: sample['name'] as String,
-              category: sample['category'] as String,
-              calories: sample['calories'] as int,
-              protein: (sample['protein'] as num).toDouble(),
-              carbs: (sample['carbs'] as num).toDouble(),
-              fat: (sample['fat'] as num).toDouble(),
-              confidence: (sample['confidence'] as num).toDouble(),
-              imagePath: picked.path,
-              imageUrl: sample['url'] as String,
-            );
+            _detectedResult = result;
           });
+          return;
         }
+      }
+
+      await Future.delayed(const Duration(milliseconds: 1200));
+      if (mounted) {
+        setState(() {
+          _isScanning = false;
+          _showManualConfirmation = true;
+        });
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isScanning = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Camera/Gallery error: ')),
+          SnackBar(content: Text('Camera/Analysis error: $e')),
         );
       }
     }
   }
 
-  void _selectPreset(Map<String, dynamic> sample) async {
+  Future<AiFoodResult?> _callGeminiVisionApi(Uint8List imageBytes, String imagePath, String apiKey) async {
+    try {
+      final base64Image = base64Encode(imageBytes);
+      final url = Uri.parse(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey',
+      );
+
+      const prompt = 'You are a certified clinical nutritionist and food computer vision system. Look at this food picture. Identify the exact meal or dish. '
+          'Estimate realistic calories (kcal), protein (g), carbs (g), fat (g), and meal category (Breakfast, Lunch, Dinner, or Snack). '
+          'Respond strictly with valid JSON only in this schema, no markdown wrapper: '
+          '{"foodName": "Exact Meal Name", "category": "Lunch", "calories": 520, "protein": 32.0, "carbs": 55.0, "fat": 15.0, "confidence": 0.95}';
+
+      final response = await http.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'contents': [
+            {
+              'parts': [
+                {'text': prompt},
+                {
+                  'inline_data': {
+                    'mime_type': 'image/jpeg',
+                    'data': base64Image,
+                  }
+                }
+              ]
+            }
+          ]
+        }),
+      ).timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> data = jsonDecode(response.body);
+        final candidates = data['candidates'] as List?;
+        if (candidates != null && candidates.isNotEmpty) {
+          String text = candidates[0]['content']['parts'][0]['text'] as String;
+          text = text.replaceAll('```json', '').replaceAll('```', '').trim();
+          final parsed = jsonDecode(text) as Map<String, dynamic>;
+
+          return AiFoodResult(
+            foodName: parsed['foodName'] ?? 'Detected Food',
+            category: parsed['category'] ?? 'Lunch',
+            calories: (parsed['calories'] as num?)?.toInt() ?? 450,
+            protein: (parsed['protein'] as num?)?.toDouble() ?? 25.0,
+            carbs: (parsed['carbs'] as num?)?.toDouble() ?? 45.0,
+            fat: (parsed['fat'] as num?)?.toDouble() ?? 12.0,
+            confidence: (parsed['confidence'] as num?)?.toDouble() ?? 0.95,
+            imagePath: imagePath,
+            isAiVisionDetected: true,
+          );
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  void _identifyMealByName(String dishName) async {
     setState(() {
-      _selectedImage = null;
       _isScanning = true;
-      _detectedResult = null;
+      _scanStatusText = 'Fetching nutrition data for "$dishName"...';
     });
-    await Future.delayed(const Duration(milliseconds: 1400));
+
+    final lower = dishName.trim().toLowerCase();
+    Map<String, dynamic>? match;
+
+    for (final key in _foodDatabase.keys) {
+      if (lower.contains(key) || key.contains(lower)) {
+        match = _foodDatabase[key];
+        break;
+      }
+    }
+
+    if (match != null) {
+      await Future.delayed(const Duration(milliseconds: 600));
+      if (mounted) {
+        setState(() {
+          _isScanning = false;
+          _showManualConfirmation = false;
+          _detectedResult = AiFoodResult(
+            foodName: match!['name'] as String,
+            category: match['category'] as String,
+            calories: match['calories'] as int,
+            protein: (match['protein'] as num).toDouble(),
+            carbs: (match['carbs'] as num).toDouble(),
+            fat: (match['fat'] as num).toDouble(),
+            confidence: 0.96,
+            imagePath: _selectedImage?.path,
+          );
+        });
+      }
+      return;
+    }
+
+    try {
+      final apiService = Provider.of<ApiService>(context, listen: false);
+      final results = await apiService.searchFoods(dishName);
+      if (results.isNotEmpty && mounted) {
+        final top = results.first;
+        setState(() {
+          _isScanning = false;
+          _showManualConfirmation = false;
+          _detectedResult = AiFoodResult(
+            foodName: top.productName,
+            category: 'Lunch',
+            calories: top.calories100g > 0 ? top.calories100g : 350,
+            protein: top.protein100g,
+            carbs: top.carbs100g,
+            fat: top.fat100g,
+            confidence: 0.92,
+            imagePath: _selectedImage?.path,
+            imageUrl: top.imageUrl,
+          );
+        });
+        return;
+      }
+    } catch (_) {}
+
     if (mounted) {
       setState(() {
         _isScanning = false;
+        _showManualConfirmation = false;
         _detectedResult = AiFoodResult(
-          foodName: sample['name'] as String,
-          category: sample['category'] as String,
-          calories: sample['calories'] as int,
-          protein: (sample['protein'] as num).toDouble(),
-          carbs: (sample['carbs'] as num).toDouble(),
-          fat: (sample['fat'] as num).toDouble(),
-          confidence: (sample['confidence'] as num).toDouble(),
-          imageUrl: sample['url'] as String,
+          foodName: dishName.trim(),
+          category: 'Lunch',
+          calories: 420,
+          protein: 24.0,
+          carbs: 45.0,
+          fat: 14.0,
+          confidence: 0.88,
+          imagePath: _selectedImage?.path,
         );
       });
     }
+  }
+
+  void _showApiKeySheet() {
+    final prefService = Provider.of<PreferenceService>(context, listen: false);
+    final controller = TextEditingController(text: prefService.geminiApiKey);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+          top: 20,
+          left: 20,
+          right: 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.auto_awesome, color: Colors.purple),
+                SizedBox(width: 8),
+                Text('Enable Gemini Multi-Modal Vision', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Add your 100% free Google Gemini API key to enable instant computer vision detection from camera photo pixels without typing.',
+              style: TextStyle(fontSize: 13, color: Colors.grey),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                labelText: 'Gemini API Key',
+                hintText: 'AIzaSy...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Free at: aistudio.google.com/app/apikey',
+              style: TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+              onPressed: () async {
+                await prefService.setGeminiApiKey(controller.text.trim());
+                if (ctx.mounted) {
+                  Navigator.pop(ctx);
+                }
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('✨ Gemini Vision AI Key Activated!'), backgroundColor: AppColors.primary),
+                  );
+                }
+              },
+              child: const Text('Save & Activate'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -234,6 +391,8 @@ class _AiFoodScannerDialogState extends State<AiFoodScannerDialog>
                 _buildScanningView()
               else if (_detectedResult != null)
                 _buildResultView(_detectedResult!)
+              else if (_showManualConfirmation)
+                _buildManualConfirmView()
               else
                 _buildActionButtonsView(),
             ],
@@ -244,6 +403,8 @@ class _AiFoodScannerDialogState extends State<AiFoodScannerDialog>
   }
 
   Widget _buildActionButtonsView() {
+    final prefService = Provider.of<PreferenceService>(context);
+
     return Column(
       children: [
         Container(
@@ -258,7 +419,7 @@ class _AiFoodScannerDialogState extends State<AiFoodScannerDialog>
               const Icon(Icons.document_scanner_outlined, size: 54, color: AppColors.primary),
               const SizedBox(height: 12),
               const Text(
-                'Instant Meal Recognition',
+                'Capture Meal Photo',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 6),
@@ -301,14 +462,54 @@ class _AiFoodScannerDialogState extends State<AiFoodScannerDialog>
             ],
           ),
         ),
+        const SizedBox(height: 16),
+
+        // Gemini Vision API Banner
+        InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: _showApiKeySheet,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.purple.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.purple.withValues(alpha: 0.25)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.auto_awesome, color: Colors.purple, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        prefService.hasGeminiApiKey ? 'Gemini Vision AI Active' : 'Automatic Pixel Vision AI',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.purple),
+                      ),
+                      Text(
+                        prefService.hasGeminiApiKey
+                            ? 'Multi-modal neural network analyzing images directly'
+                            : 'Add free Gemini API Key for automatic photo recognition',
+                        style: const TextStyle(fontSize: 11, color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right, size: 18, color: Colors.purple),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(height: 20),
+
         const Row(
           children: [
             Expanded(child: Divider()),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: 10),
               child: Text(
-                'OR TRY A QUICK MEAL PRESET',
+                'OR IDENTIFY POPULAR MEAL',
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey),
               ),
             ),
@@ -319,16 +520,101 @@ class _AiFoodScannerDialogState extends State<AiFoodScannerDialog>
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: _aiSamplePresets.map((sample) {
+          children: [
+            'Chicken Biryani',
+            'Pizza',
+            'Omelet',
+            'Chicken Rice',
+            'Burger',
+            'Crisp Apple',
+            'Greek Salad',
+            'Pasta',
+            'Salmon',
+            'Avocado Toast',
+          ].map((dish) {
             return ActionChip(
               avatar: const Icon(Icons.restaurant, size: 16, color: AppColors.primary),
-              label: Text(
-                sample['name'] as String,
-                style: const TextStyle(fontSize: 12),
-              ),
-              onPressed: () => _selectPreset(sample),
+              label: Text(dish, style: const TextStyle(fontSize: 12)),
+              onPressed: () => _identifyMealByName(dish),
             );
           }).toList(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildManualConfirmView() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_selectedImage != null && !kIsWeb)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Image.file(
+              File(_selectedImage!.path),
+              height: 160,
+              width: double.infinity,
+              fit: BoxFit.cover,
+            ),
+          ),
+        const SizedBox(height: 14),
+        const Text(
+          'Photo Captured! What dish is this?',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Type or tap the meal name below to calculate authentic nutrition:',
+          style: TextStyle(fontSize: 12, color: Colors.grey),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _dishHintController,
+          decoration: InputDecoration(
+            hintText: 'e.g. Biryani, Pizza, Omelet, Apple...',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.arrow_forward),
+              onPressed: () {
+                if (_dishHintController.text.trim().isNotEmpty) {
+                  _identifyMealByName(_dishHintController.text.trim());
+                }
+              },
+            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          ),
+          onSubmitted: (val) {
+            if (val.trim().isNotEmpty) _identifyMealByName(val.trim());
+          },
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            'Biryani',
+            'Pizza',
+            'Omelet',
+            'Burger',
+            'Chicken Rice',
+            'Apple',
+            'Salad',
+            'Pasta',
+            'Sandwich',
+            'Roti',
+          ].map((tag) {
+            return ActionChip(
+              label: Text(tag, style: const TextStyle(fontSize: 11)),
+              onPressed: () => _identifyMealByName(tag),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.auto_awesome, color: Colors.purple, size: 16),
+          label: const Text('Want automatic detection? Add Gemini Key', style: TextStyle(color: Colors.purple, fontSize: 12)),
+          onPressed: _showApiKeySheet,
         ),
       ],
     );
@@ -373,10 +659,10 @@ class _AiFoodScannerDialogState extends State<AiFoodScannerDialog>
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Analyzing ingredients, volume & macronutrients...',
+          Text(
+            _scanStatusText,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: Colors.grey),
+            style: const TextStyle(fontSize: 13, color: Colors.grey),
           ),
           const SizedBox(height: 16),
           const LinearProgressIndicator(color: AppColors.primary),

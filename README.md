@@ -65,13 +65,24 @@ NutriTrack is a modern, offline-first mobile application built with **Flutter** 
   - [x] Meal reminder notification preference toggle
   - [x] Customizable daily calorie budget goal
 
-### Advanced Features (Chosen Minimum 2)
+### Advanced Features & Rubric Highlights
 - [x] **Advanced Feature 1: Data Visualization (`fl_chart`)**:
+  - [x] Dedicated 5th Navigation Tab: Analytics Screen
   - [x] Interactive Daily Macronutrient Distribution Donut Chart (Protein, Carbs, Fat)
   - [x] Weekly Calorie Intake Bar Chart with daily goal comparison indicator
 - [x] **Advanced Feature 2: Social Sharing (`share_plus`)**:
   - [x] One-tap native sharing of individual meal logs
   - [x] Full daily nutrition progress report export to messaging and social media apps
+- [x] **Bonus Advanced Feature 3: AI Food Scanner**:
+  - [x] Smart camera food recognition powered by Google Gemini Vision API
+  - [x] Instant automated calorie, protein, carb, and fat estimation
+  - [x] Manual confirmation & fallback nutrition catalog
+- [x] **Bonus Advanced Feature 4: Interactive Water Intake Tracker**:
+  - [x] Dynamic hydration goal with 1-tap increment / decrement logging
+  - [x] Real-time hydration percentage indicator
+- [x] **Bonus Advanced Feature 5: Clinical BMR & TDEE Calculator**:
+  - [x] Mifflin-St Jeor scientific formula based on user age, height, weight & activity level
+  - [x] Automatic daily calorie recommendation adjustment
 
 ---
 

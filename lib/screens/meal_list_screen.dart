@@ -137,8 +137,11 @@ class _MealListScreenState extends State<MealListScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 860),
+          child: Column(
+            children: [
           // Search & Filter controls
           SearchFilterBar(
             searchController: _searchController,
@@ -202,7 +205,9 @@ class _MealListScreenState extends State<MealListScreen> {
           ),
         ],
       ),
-    );
+    ),
+  ),
+);
   }
 
   Widget _buildEmptyState(BuildContext context) {

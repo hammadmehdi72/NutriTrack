@@ -48,25 +48,42 @@ class AppConstants {
   static const String prefKeyUserWeight = 'nutritrack_user_weight';
   static const String prefKeyUserActivity = 'nutritrack_user_activity';
   static const String prefKeyUserGoal = 'nutritrack_user_goal';
+  static const String prefKeyGeminiApiKey = 'nutritrack_gemini_api_key';
 }
 
 class AppColors {
-  static const Color primary = Color(0xFF10B981);
-  static const Color primaryDark = Color(0xFF059669);
-  static const Color secondary = Color(0xFF06B6D4);
-  static const Color accent = Color(0xFFF59E0B);
+  // Modern Blue & Indigo Primary Palette
+  static const Color primary = Color(0xFF2563EB); // Modern Royal Blue
+  static const Color primaryDark = Color(0xFF1D4ED8); // Deep Sapphire Blue
+  static const Color primaryLight = Color(0xFFEFF6FF); // Soft Tint
+  static const Color secondary = Color(0xFF0284C7); // Crisp Ocean Blue
+  static const Color accent = Color(0xFFF59E0B); // Amber Accent
+  static const Color success = Color(0xFF10B981); // Emerald Green for positive metrics
+  static const Color waterBlue = Color(0xFF0EA5E9); // Hydration Blue
 
-  static const Color proteinColor = Color(0xFF3B82F6);
-  static const Color carbsColor = Color(0xFFF59E0B);
-  static const Color fatColor = Color(0xFFEF4444);
+  // Macronutrients
+  static const Color proteinColor = Color(0xFF2563EB);
+  static const Color carbsColor = Color(0xFFD97706);
+  static const Color fatColor = Color(0xFFE11D48);
 
+  // Surfaces & Backgrounds (Light Mode)
   static const Color backgroundLight = Color(0xFFF8FAFC);
   static const Color surfaceLight = Colors.white;
+  static const Color borderLight = Color(0xFFE2E8F0);
   static const Color textPrimaryLight = Color(0xFF0F172A);
   static const Color textSecondaryLight = Color(0xFF64748B);
 
+  // Surfaces & Backgrounds (Dark Mode)
   static const Color backgroundDark = Color(0xFF0F172A);
   static const Color surfaceDark = Color(0xFF1E293B);
+  static const Color borderDark = Color(0xFF334155);
   static const Color textPrimaryDark = Color(0xFFF8FAFC);
   static const Color textSecondaryDark = Color(0xFF94A3B8);
+
+  // Navigation tokens
+  static const Color navSelectedBgLight = Color(0xFFEFF6FF);
+  static const Color navSelectedIconLight = Color(0xFF1D4ED8);
+  static const Color navSelectedBgDark = Color(0xFF1E3A8A);
+  static const Color navSelectedIconDark = Color(0xFF93C5FD);
 }
+

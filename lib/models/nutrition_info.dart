@@ -23,6 +23,11 @@ class NutritionInfo {
     this.servingSize = '100g',
   });
 
+  int get calories => calories100g;
+  double get protein => protein100g;
+  double get carbs => carbs100g;
+  double get fat => fat100g;
+
   factory NutritionInfo.fromJson(Map<String, dynamic> json) {
     final nutriments = json['nutriments'] as Map<String, dynamic>? ?? {};
 

@@ -140,12 +140,15 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
  Widget build(BuildContext context) {
  final apiService = Provider.of<ApiService>(context);
 
- return Scaffold(
- appBar: AppBar(
- title: const Text('Food Database (API)'),
- ),
- body: Column(
- children: [
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Food Database (API)'),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 860),
+          child: Column(
+            children: [
  Padding(
  padding: const EdgeInsets.all(16.0),
  child: Row(
@@ -316,12 +319,14 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
  ],
  ),
  ),
- );
- },
- ),
- ),
- ],
- ),
- );
- }
+              );
+            },
+          ),
+        ),
+      ],
+    ),
+  ),
+),
+);
+}
 }

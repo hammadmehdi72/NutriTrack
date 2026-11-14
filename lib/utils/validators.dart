@@ -20,6 +20,40 @@ class AppValidators {
     return null;
   }
 
+  // Password Security & Strength Checks
+  static bool hasMinLength(String? value, [int min = 8]) => value != null && value.length >= min;
+  static bool hasUppercase(String? value) => value != null && RegExp(r'[A-Z]').hasMatch(value);
+  static bool hasLowercase(String? value) => value != null && RegExp(r'[a-z]').hasMatch(value);
+  static bool hasDigit(String? value) => value != null && RegExp(r'[0-9]').hasMatch(value);
+  static bool hasSpecialChar(String? value) =>
+      value != null && RegExp(r'[!@#\$%^&*(),.?":{}|<>]').hasMatch(value);
+
+  /// Calculates a strength score between 0.0 and 1.0 (and 0-4 int)
+  static int getPasswordStrengthScore(String? value) {
+    if (value == null || value.isEmpty) return 0;
+    int score = 0;
+    if (value.length >= 6) score++;
+    if (hasUppercase(value) && hasLowercase(value)) score++;
+    if (hasDigit(value)) score++;
+    if (hasSpecialChar(value) || value.length >= 10) score++;
+    return score;
+  }
+
+  static String getPasswordStrengthLabel(int score) {
+    switch (score) {
+      case 1:
+        return 'Weak';
+      case 2:
+        return 'Fair';
+      case 3:
+        return 'Good';
+      case 4:
+        return 'Strong';
+      default:
+        return 'Too Short';
+    }
+  }
+
   static String? validateConfirmPassword(String? value, String originalPassword) {
     if (value == null || value.isEmpty) {
       return 'Please confirm your password';
