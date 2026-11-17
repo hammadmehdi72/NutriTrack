@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NutriTrack — Miro Presentation & Architecture Board</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Miro dot grid pattern */
+    .miro-grid {
+      background-color: #f8fafc;
+      background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+      background-size: 24px 24px;
+    }
+    .sticky-note {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .sticky-note:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 10px 20px rgba(0,0,0,0.09);
+      z-index: 20;
+    }
+    .miro-frame {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(8px);
+      border: 2px dashed #94a3b8;
+      border-radius: 24px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .miro-frame:hover {
+      border-color: #2563eb;
+      box-shadow: 0 12px 32px rgba(37, 99, 235, 0.08);
+    }
+    /* Hide scrollbars for pan canvas */
+    ::-webkit-scrollbar {
+      display: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-800 antialiased overflow-hidden select-none font-sans">
+
+  <!-- Top Miro Bar -->
+  <header class="absolute top-0 left-0 right-0 z-50 flex items-center justify-between px-6 py-3 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="flex items-center gap-3">
+      <!-- Miro-style Logo Icon -->
+      <div class="w-9 h-9 bg-gradient-to-tr from-amber-400 via-amber-500 to-yellow-300 rounded-xl flex items-center justify-center shadow-sm">
+        <svg class="w-5 h-5 text-slate-900" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M4 4h4v16H4zm6 4h4v12h-4zm6-4h4v16h-4z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base font-bold text-slate-900 leading-tight">NutriTrack • Viva Master Board</h1>
+          <span class="px-2 py-0.5 text-[10px] font-bold tracking-wider bg-blue-100 text-blue-700 rounded-full border border-blue-200 uppercase">Final Defense</span>
+        </div>
+        <p class="text-xs text-slate-500 font-medium">Hammad Mehdi • Supervised by Ma'am Umber Nisar • Mobile App Dev FA2026</p>
+      </div>
+    </div>
+
+    <!-- Quick Navigation / Presenter controls -->
+    <div class="flex items-center gap-2">
+      <div class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold">
+        <button onclick="focusFrame('frame-overview')" class="px-3 py-1.5 rounded-lg hover:bg-white transition text-slate-700">1. Overview</button>
+        <button onclick="focusFrame('frame-journey')" class="px-3 py-1.5 rounded-lg hover:bg-white transition text-slate-700">2. User Flow</button>
+        <button onclick="focusFrame('frame-arch')" class="px-3 py-1.5 rounded-lg hover:bg-white transition text-slate-700">3. Architecture</button>
+        <button onclick="focusFrame('frame-db')" class="px-3 py-1.5 rounded-lg hover:bg-white transition text-slate-700">4. Database</button>
+        <button onclick="focusFrame('frame-rubric')" class="px-3 py-1.5 rounded-lg hover:bg-white transition text-slate-700">5. Rubric</button>
+        <button onclick="focusFrame('frame-viva')" class="px-3 py-1.5 rounded-lg hover:bg-white transition text-blue-700 bg-blue-50">6. Viva Q&A</button>
+      </div>
+
+      <button onclick="resetZoom()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+        Reset View
+      </button>
+
+      <button onclick="window.print()" class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+        Print / PDF
+      </button>
+    </div>
+  </header>
+
+  <!-- Interactive Pan / Zoom Canvas Container -->
+  <main id="viewport" class="w-screen h-screen miro-grid overflow-hidden cursor-grab active:cursor-grabbing relative">
+    <div id="board" class="absolute top-0 left-0 transition-transform duration-75 origin-top-left" style="transform: translate(50px, 80px) scale(0.85); width: 4400px; height: 2600px;">
+
+      <!-- ============================================================== -->
+      <!-- FRAME 1: PROJECT IDENTITY & RUBRIC TARGET (Top Left) -->
+      <!-- ============================================================== -->
+      <section id="frame-overview" class="miro-frame absolute p-8" style="left: 60px; top: 40px; width: 880px; height: 680px;">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-200 mb-6">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm">01</span>
+            <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">Project Identity & Viva Goals</h2>
+          </div>
+          <span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full font-bold text-xs border border-emerald-200">Rubric: 100/100 Points</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-5">
+          <!-- Yellow Sticky: Project Card -->
+          <div class="sticky-note bg-amber-100 border border-amber-200/80 rounded-2xl p-5 text-slate-800">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="text-xl">🥗</span>
+              <h3 class="font-extrabold text-amber-900 text-base">App Title & Vision</h3>
+            </div>
+            <p class="text-sm font-semibold text-slate-800 mb-2">NutriTrack — Smart Meal & Nutrition Tracker</p>
+            <p class="text-xs text-slate-700 leading-relaxed mb-3">
+              An intelligent, offline-first healthtech Flutter app engineered for real-time calorie budget tracking, Gemini Vision AI food recognition, and cloud synchronisation.
+            </p>
+            <div class="bg-amber-200/60 rounded-xl p-2.5 text-[11px] text-amber-950 font-medium">
+              💡 <b>Viva Pitch:</b> "Built with clean offline-first architecture so users never lose a meal log even without cellular data."
+            </div>
+          </div>
+
+          <!-- Blue Sticky: Academic Team -->
+          <div class="sticky-note bg-blue-50 border border-blue-200 rounded-2xl p-5 text-slate-800">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="text-xl">🎓</span>
+              <h3 class="font-extrabold text-blue-900 text-base">Course Credentials</h3>
+            </div>
+            <ul class="space-y-1.5 text-xs text-slate-700 font-medium">
+              <li><b>Student / Candidate:</b> Hammad Mehdi</li>
+              <li><b>Supervisor:</b> Ma'am Umber Nisar</li>
+              <li><b>Course:</b> Mobile App Development (FA2026)</li>
+              <li><b>Target Grade:</b> 100% (Rubric Compliant)</li>
+            </ul>
+            <div class="mt-4 pt-3 border-t border-blue-200/60 flex items-center justify-between text-[11px] text-blue-800 font-semibold">
+              <span>Platform: Flutter 3.24+</span>
+              <span>Backend: Cloud Firebase</span>
+            </div>
+          </div>
+
+          <!-- Green Sticky: Problem Statement -->
+          <div class="sticky-note bg-emerald-100 border border-emerald-200 rounded-2xl p-5 text-slate-800">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="text-xl">🎯</span>
+              <h3 class="font-extrabold text-emerald-950 text-base">Problem Solved</h3>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              Most calorie counting apps are bloated, require constant internet connectivity, and manual entry of nutrition values is tedious and prone to human error.
+            </p>
+            <div class="mt-3 bg-emerald-200/60 rounded-xl p-2 text-[11px] text-emerald-950 font-semibold">
+              ✅ Solution: 1-Tap AI food scanning + automatic Mifflin-St Jeor metabolic target calculations.
+            </div>
+          </div>
+
+          <!-- Purple Sticky: Target Persona -->
+          <div class="sticky-note bg-purple-100 border border-purple-200 rounded-2xl p-5 text-slate-800">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="text-xl">👤</span>
+              <h3 class="font-extrabold text-purple-950 text-base">User Persona</h3>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              <b>"Alex", 24 y/o Fitness Enthusiast / Student</b><br>
+              Wants to track daily protein, stay hydrated, and discover recipes without complicated setup or subscription paywalls.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- FRAME 2: APP SCREENS & USER JOURNEY FLOW (Top Middle) -->
+      <!-- ============================================================== -->
+      <section id="frame-journey" class="miro-frame absolute p-8" style="left: 980px; top: 40px; width: 1460px; height: 680px;">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-200 mb-6">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-sm">02</span>
+            <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">User Journey & Screen Navigation Flow</h2>
+          </div>
+          <span class="px-3 py-1 bg-indigo-100 text-indigo-800 rounded-full font-bold text-xs border border-indigo-200">6 Connected Screens</span>
+        </div>
+
+        <!-- Horizontal Flow Step Cards -->
+        <div class="grid grid-cols-5 gap-4">
+          <!-- Step 1: Splash -->
+          <div class="sticky-note bg-white border-2 border-slate-200 rounded-2xl p-4 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">SCREEN 1</span>
+                <span class="text-lg">🌊</span>
+              </div>
+              <h4 class="font-bold text-slate-900 text-sm mb-1">Animated Splash</h4>
+              <p class="text-xs text-slate-600 leading-tight">Scale-in logo animation, session check, and student credit badge.</p>
+            </div>
+            <div class="mt-4 pt-2 border-t border-slate-100 text-[10px] text-slate-500 font-mono">
+              splash_screen.dart
+            </div>
+          </div>
+
+          <!-- Step 2: Auth -->
+          <div class="sticky-note bg-white border-2 border-slate-200 rounded-2xl p-4 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">SCREEN 2</span>
+                <span class="text-lg">🔐</span>
+              </div>
+              <h4 class="font-bold text-slate-900 text-sm mb-1">Split Dark Hero Auth</h4>
+              <p class="text-xs text-slate-600 leading-tight">Firebase login, live password security scoring, and 1-tap demo credentials.</p>
+            </div>
+            <div class="mt-4 pt-2 border-t border-slate-100 text-[10px] text-slate-500 font-mono">
+              auth_screen.dart
+            </div>
+          </div>
+
+          <!-- Step 3: Dashboard -->
+          <div class="sticky-note bg-blue-50/80 border-2 border-blue-300 rounded-2xl p-4 flex flex-col justify-between shadow-sm">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold text-blue-700 bg-blue-200/60 px-2 py-0.5 rounded-md">SCREEN 3 (HUB)</span>
+                <span class="text-lg">📊</span>
+              </div>
+              <h4 class="font-bold text-blue-950 text-sm mb-1">Daily Dashboard</h4>
+              <p class="text-xs text-slate-700 leading-tight">Calorie budget card, macro progress bars, water counter, and AI insights.</p>
+            </div>
+            <div class="mt-4 pt-2 border-t border-blue-200 text-[10px] text-blue-800 font-mono">
+              dashboard_screen.dart
+            </div>
+          </div>
+
+          <!-- Step 4: Diary & AI Scanner -->
+          <div class="sticky-note bg-white border-2 border-slate-200 rounded-2xl p-4 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">SCREEN 4</span>
+                <span class="text-lg">🍽️</span>
+              </div>
+              <h4 class="font-bold text-slate-900 text-sm mb-1">Meal Diary & AI Scan</h4>
+              <p class="text-xs text-slate-600 leading-tight">Live search, category filters, real photos, and Gemini camera scanner.</p>
+            </div>
+            <div class="mt-4 pt-2 border-t border-slate-100 text-[10px] text-slate-500 font-mono">
+              meal_list_screen.dart
+            </div>
+          </div>
+
+          <!-- Step 5: Analytics & Profile -->
+          <div class="sticky-note bg-white border-2 border-slate-200 rounded-2xl p-4 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">SCREEN 5 & 6</span>
+                <span class="text-lg">📈</span>
+              </div>
+              <h4 class="font-bold text-slate-900 text-sm mb-1">Analytics & Profile</h4>
+              <p class="text-xs text-slate-600 leading-tight">fl_chart macro donut, weekly bars, BMR calculator, and dark mode toggle.</p>
+            </div>
+            <div class="mt-4 pt-2 border-t border-slate-100 text-[10px] text-slate-500 font-mono">
+              analytics_screen.dart
+            </div>
+          </div>
+        </div>
+
+        <!-- Connector Highlights Banner below -->
+        <div class="mt-6 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <span class="w-3 h-3 bg-emerald-500 rounded-full animate-ping"></span>
+              <span class="text-xs font-bold text-slate-800">State Management Highway:</span>
+              <span class="text-xs text-slate-600">Provider architecture ensures data logged on any screen updates all charts & budgets instantly across the app.</span>
+            </div>
+            <span class="text-xs font-mono bg-white px-3 py-1 rounded-lg border border-slate-200 text-slate-700">MultiProvider & StreamBuilder</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- FRAME 3: TECHNICAL ARCHITECTURE & TECH STACK (Middle Left) -->
+      <!-- ============================================================== -->
+      <section id="frame-arch" class="miro-frame absolute p-8" style="left: 60px; top: 760px; width: 1100px; height: 860px;">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-200 mb-6">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-sm">03</span>
+            <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">System Architecture & Clean Layering</h2>
+          </div>
+          <span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full font-bold text-xs border border-emerald-200">5 Architectural Layers</span>
+        </div>
+
+        <div class="space-y-4">
+          <!-- Layer 1: Presentation Layer -->
+          <div class="sticky-note bg-blue-100 border border-blue-200 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-bold text-blue-900 text-sm flex items-center gap-2">
+                <span>📱</span> Layer 1: Presentation & UI Components
+              </h3>
+              <span class="text-[11px] font-mono text-blue-700">lib/screens/ & lib/widgets/</span>
+            </div>
+            <p class="text-xs text-slate-700">
+              Material Design 3 with custom Sapphire Theme (`AppTheme.lightTheme` & `darkTheme`). Reusable widgets: `MealCard`, `NutriTrackBrandLogo`, `PasswordSecurityWidget`, `AiFoodScannerDialog`.
+            </p>
+          </div>
+
+          <!-- Layer 2: State Management -->
+          <div class="sticky-note bg-amber-100 border border-amber-200 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-bold text-amber-950 text-sm flex items-center gap-2">
+                <span>🔄</span> Layer 2: State Management & Reactive Streams
+              </h3>
+              <span class="text-[11px] font-mono text-amber-800">Provider v6.1.5</span>
+            </div>
+            <p class="text-xs text-slate-700">
+              `MultiProvider` registers `AuthService`, `DatabaseService`, `PreferenceService`, `StorageService`, and `ApiService`. UI widgets subscribe via `Provider.of<T>(context)` or `Consumer<T>` without unnecessary redraws.
+            </p>
+          </div>
+
+          <!-- Layer 3: Services & Offline Sync Engine -->
+          <div class="sticky-note bg-emerald-100 border border-emerald-200 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-bold text-emerald-950 text-sm flex items-center gap-2">
+                <span>⚡</span> Layer 3: Services & Offline Mutation Queue
+              </h3>
+              <span class="text-[11px] font-mono text-emerald-800">lib/services/</span>
+            </div>
+            <p class="text-xs text-slate-700">
+              <b>Dual-Storage Strategy:</b> When a meal is created or deleted, it is written immediately to `SharedPreferences` for 0ms lag, and queued for Cloud Firestore sync. If offline, the pending mutations queue syncs automatically upon reconnect.
+            </p>
+          </div>
+
+          <!-- Layer 4: External Gateways -->
+          <div class="sticky-note bg-purple-100 border border-purple-200 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-bold text-purple-950 text-sm flex items-center gap-2">
+                <span>🌐</span> Layer 4: External REST APIs & AI Vision
+              </h3>
+              <span class="text-[11px] font-mono text-purple-800">Open Food Facts & Gemini API</span>
+            </div>
+            <p class="text-xs text-slate-700">
+              REST client querying `world.openfoodfacts.org` for 100,000+ foods with 10s timeout handling + Gemini Vision AI model for estimating food calories from camera photos.
+            </p>
+          </div>
+
+          <!-- Layer 5: Backend & Cloud Infrastructure -->
+          <div class="sticky-note bg-rose-100 border border-rose-200 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-bold text-rose-950 text-sm flex items-center gap-2">
+                <span>☁️</span> Layer 5: Cloud Firebase Backend
+              </h3>
+              <span class="text-[11px] font-mono text-rose-800">Firebase Auth, Firestore, Storage</span>
+            </div>
+            <p class="text-xs text-slate-700">
+              Firebase Auth for secure user sessions, Cloud Firestore with security rules restricting meals to `request.auth.uid`, and Firebase Cloud Storage for high-resolution food photos.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- FRAME 4: DATABASE SCHEMA & DATA MODELS (Middle Right) -->
+      <!-- ============================================================== -->
+      <section id="frame-db" class="miro-frame absolute p-8" style="left: 1200px; top: 760px; width: 1240px; height: 860px;">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-200 mb-6">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-cyan-600 text-white flex items-center justify-center font-bold text-sm">04</span>
+            <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">Cloud Firestore & Offline Data Schema</h2>
+          </div>
+          <span class="px-3 py-1 bg-cyan-100 text-cyan-800 rounded-full font-bold text-xs border border-cyan-200">NoSQL Document Store</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-5">
+          <!-- Model Card: MealItem -->
+          <div class="sticky-note bg-white border border-slate-300 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="font-mono text-xs font-bold text-blue-600">Document: MealItem</span>
+              <span class="text-xs bg-slate-100 px-2 py-0.5 rounded font-mono">users/{uid}/meals/{mealId}</span>
+            </div>
+            <div class="bg-slate-900 text-slate-200 font-mono text-[11px] p-3 rounded-xl overflow-x-auto">
+{<br>
+&nbsp;&nbsp;"id": "uuid-v4-string",<br>
+&nbsp;&nbsp;"userId": "firebase_uid",<br>
+&nbsp;&nbsp;"name": "Avocado Toast",<br>
+&nbsp;&nbsp;"calories": 380,<br>
+&nbsp;&nbsp;"protein": 16.0, // grams<br>
+&nbsp;&nbsp;"carbs": 32.0,   // grams<br>
+&nbsp;&nbsp;"fat": 20.0,     // grams<br>
+&nbsp;&nbsp;"category": "Breakfast",<br>
+&nbsp;&nbsp;"imageUrl": "https://firebasestorage...",<br>
+&nbsp;&nbsp;"isFavorite": true,<br>
+&nbsp;&nbsp;"createdAt": Timestamp<br>
+}
+            </div>
+            <p class="mt-3 text-xs text-slate-600">
+              ✅ Includes `toMap()`, `fromMap()`, and `fromFirestoreDoc()` serialization helpers with null-safe type conversions.
+            </p>
+          </div>
+
+          <!-- Model Card: UserProfile -->
+          <div class="sticky-note bg-white border border-slate-300 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="font-mono text-xs font-bold text-blue-600">Document: UserProfile</span>
+              <span class="text-xs bg-slate-100 px-2 py-0.5 rounded font-mono">users/{uid}</span>
+            </div>
+            <div class="bg-slate-900 text-slate-200 font-mono text-[11px] p-3 rounded-xl overflow-x-auto">
+{<br>
+&nbsp;&nbsp;"uid": "firebase_uid",<br>
+&nbsp;&nbsp;"email": "hammad.mehdi@nutritrack.app",<br>
+&nbsp;&nbsp;"displayName": "Hammad Mehdi",<br>
+&nbsp;&nbsp;"dailyCalorieGoal": 2000,<br>
+&nbsp;&nbsp;"waterTargetGlasses": 8,<br>
+&nbsp;&nbsp;"age": 22,<br>
+&nbsp;&nbsp;"heightCm": 175.0,<br>
+&nbsp;&nbsp;"weightKg": 70.0,<br>
+&nbsp;&nbsp;"activityLevel": "Moderate",<br>
+&nbsp;&nbsp;"tdeeCalculated": 2350<br>
+}
+            </div>
+            <p class="mt-3 text-xs text-slate-600">
+              ✅ Synchronized with `PreferenceService` for instant profile hydration upon app boot.
+            </p>
+          </div>
+        </div>
+
+        <!-- Offline Queue Schema Banner -->
+        <div class="mt-5 sticky-note bg-amber-50 border border-amber-300 rounded-2xl p-4">
+          <h4 class="font-extrabold text-amber-950 text-xs mb-1 flex items-center gap-2">
+            <span>📦</span> Offline Mutation Queue Mechanism (SharedPreferences)
+          </h4>
+          <p class="text-xs text-slate-700 leading-relaxed">
+            When offline, mutations are recorded as `SyncAction(type: 'create'|'update'|'delete', data: meal.toMap())`. A timer or connectivity stream replays pending actions in FIFO order with idempotent document writes.
+          </p>
+        </div>
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- FRAME 5: 100-POINT PROJECT RUBRIC COMPLIANCE (Bottom Left) -->
+      <!-- ============================================================== -->
+      <section id="frame-rubric" class="miro-frame absolute p-8" style="left: 60px; top: 1660px; width: 1100px; height: 860px;">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-200 mb-6">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center font-bold text-sm">05</span>
+            <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">100-Point Rubric Verification Checklist</h2>
+          </div>
+          <span class="px-3 py-1 bg-amber-100 text-amber-900 rounded-full font-bold text-xs border border-amber-200">Full 100/100 Criteria</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 text-xs">
+          <!-- 8 Core Items -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
+            <h4 class="font-extrabold text-slate-900 text-sm pb-1 border-b border-slate-100">8 Mandatory Core Features</h4>
+            <div class="flex items-start gap-2">
+              <span class="text-emerald-600 font-bold">✓</span>
+              <span><b>1. Auth & Authorization:</b> Firebase Email/Pass + Session Persistence + Password Security Meter</span>
+            </div>
+            <div class="flex items-start gap-2">
+              <span class="text-emerald-600 font-bold">✓</span>
+              <span><b>2. Cloud Database CRUD:</b> Firestore user-isolated collections + SharedPreferences offline queue</span>
+            </div>
+            <div class="flex items-start gap-2">
+              <span class="text-emerald-600 font-bold">✓</span>
+              <span><b>3. RESTful API:</b> Open Food Facts 100,000+ foods, JSON models, timeout & retry handling</span>
+            </div>
+            <div class="flex items-start gap-2">
+              <span class="text-emerald-600 font-bold">✓</span>
+              <span><b>4. UI & 6 Screens:</b> Splash, Auth, Dashboard, Diary, Analytics, Food DB, Profile</span>
+            </div>
+            <div class="flex items-start gap-2">
+              <span class="text-emerald-600 font-bold">✓</span>
+              <span><b>5. Media Handling:</b> Camera & Gallery picker via `image_picker` + Cloud Storage</span>
+            </div>
+            <div class="flex items-start gap-2">
+              <span class="text-emerald-600 font-bold">✓</span>
+              <span><b>6. Search & Filter:</b> Debounce search, 4 category chips, favorite toggle, 5-way sorting</span>
+            </div>
+            <div class="flex items-start gap-2">
+              <span class="text-emerald-600 font-bold">✓</span>
+              <span><b>7. Validation & Errors:</b> Strict email/pass regex, numeric bounds, user-friendly dialogs</span>
+            </div>
+            <div class="flex items-start gap-2">
+              <span class="text-emerald-600 font-bold">✓</span>
+              <span><b>8. Settings & Preferences:</b> Calorie goals, water targets, biometrics, Dark Mode toggle</span>
+            </div>
+          </div>
+
+          <!-- Advanced Features -->
+          <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-4 space-y-3">
+            <h4 class="font-extrabold text-blue-950 text-sm pb-1 border-b border-blue-200">5 Advanced Features (Min. 2 Required)</h4>
+            <div class="p-2.5 bg-white rounded-xl border border-blue-100">
+              <div class="font-bold text-blue-900 text-xs">⭐ Feature 1: Data Visualization (`fl_chart`)</div>
+              <p class="text-[11px] text-slate-600">Weekly calorie pacing bar chart and macronutrient distribution donut chart.</p>
+            </div>
+            <div class="p-2.5 bg-white rounded-xl border border-blue-100">
+              <div class="font-bold text-blue-900 text-xs">⭐ Feature 2: Native Social Sharing (`share_plus`)</div>
+              <p class="text-[11px] text-slate-600">Export meals or daily reports directly to WhatsApp, SMS, or social media.</p>
+            </div>
+            <div class="p-2.5 bg-white rounded-xl border border-blue-100">
+              <div class="font-bold text-blue-900 text-xs">⭐ Bonus 3: AI Food Scanner (Google Gemini Vision)</div>
+              <p class="text-[11px] text-slate-600">Smart camera meal recognition with auto-filled macro estimates.</p>
+            </div>
+            <div class="p-2.5 bg-white rounded-xl border border-blue-100">
+              <div class="font-bold text-blue-900 text-xs">⭐ Bonus 4: Interactive Water Intake Tracker</div>
+              <p class="text-[11px] text-slate-600">Daily hydration tracker with 1-tap logging and visual pacing.</p>
+            </div>
+            <div class="p-2.5 bg-white rounded-xl border border-blue-100">
+              <div class="font-bold text-blue-900 text-xs">⭐ Bonus 5: Clinical BMR / TDEE Health Calculator</div>
+              <p class="text-[11px] text-slate-600">Mifflin-St Jeor formula calculating energy requirements.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- FRAME 6: VIVA DEFENSE PREPARATION & Q&A CHEAT SHEET (Bottom Right) -->
+      <!-- ============================================================== -->
+      <section id="frame-viva" class="miro-frame absolute p-8" style="left: 1200px; top: 1660px; width: 1240px; height: 860px;">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-200 mb-6">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-purple-600 text-white flex items-center justify-center font-bold text-sm">06</span>
+            <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">Examiner Viva Q&A & Architecture Defense</h2>
+          </div>
+          <span class="px-3 py-1 bg-purple-100 text-purple-900 rounded-full font-bold text-xs border border-purple-200">Confidence Booster</span>
+        </div>
+
+        <div class="space-y-4">
+          <!-- Question 1 -->
+          <div class="sticky-note bg-yellow-100 border border-yellow-300 rounded-2xl p-4">
+            <h4 class="font-bold text-yellow-950 text-xs mb-1">Q1: "How does your app handle offline mode and avoid data loss?"</h4>
+            <p class="text-xs text-slate-800 leading-relaxed">
+              <b>Answer:</b> "NutriTrack utilizes an offline-first architecture. Any mutation is written immediately to local `SharedPreferences` so the UI responds instantly with 0 latency. Simultaneously, the mutation is added to a pending sync queue. When internet connectivity is detected, `DatabaseService.syncData()` pushes pending operations to Cloud Firestore and resolves conflicts using server timestamps."
+            </p>
+          </div>
+
+          <!-- Question 2 -->
+          <div class="sticky-note bg-blue-100 border border-blue-300 rounded-2xl p-4">
+            <h4 class="font-bold text-blue-950 text-xs mb-1">Q2: "Why did you choose Provider over setState or Bloc?"</h4>
+            <p class="text-xs text-slate-800 leading-relaxed">
+              <b>Answer:</b> "Provider strikes the optimal balance between architectural cleanliness and performance. It allows scoped dependency injection (`ChangeNotifierProvider`), granular UI updates without full screen rebuilds, and native testability without the boilerplate overhead of Bloc."
+            </p>
+          </div>
+
+          <!-- Question 3 -->
+          <div class="sticky-note bg-emerald-100 border border-emerald-300 rounded-2xl p-4">
+            <h4 class="font-bold text-emerald-950 text-xs mb-1">Q3: "How is user data secured in Cloud Firestore?"</h4>
+            <p class="text-xs text-slate-800 leading-relaxed">
+              <b>Answer:</b> "Through Firestore Security Rules that enforce `match /users/{userId}/meals/{mealId} { allow read, write: if request.auth != null && request.auth.uid == userId; }`. Users can never query or mutate another student's meal data."
+            </p>
+          </div>
+
+          <!-- Question 4 -->
+          <div class="sticky-note bg-rose-100 border border-rose-300 rounded-2xl p-4">
+            <h4 class="font-bold text-rose-950 text-xs mb-1">Q4: "How does the REST API handle network timeouts or invalid responses?"</h4>
+            <p class="text-xs text-slate-800 leading-relaxed">
+              <b>Answer:</b> "In `api_service.dart`, every HTTP call is wrapped with `.timeout(Duration(seconds: 10))` inside structured `try-catch` blocks. If the Open Food Facts API is slow or offline, graceful fallback mock items are supplied so the user interface never crashes or displays a blank screen."
+            </p>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Bottom Floating Canvas Zoom & Pan Controls -->
+  <footer class="absolute bottom-6 right-6 z-50 flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-2 rounded-2xl border border-slate-200 shadow-xl">
+    <button onclick="changeZoom(-0.15)" class="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-base transition">−</button>
+    <span id="zoom-indicator" class="text-xs font-mono font-bold text-slate-600 px-2 min-w-[54px] text-center">85%</span>
+    <button onclick="changeZoom(0.15)" class="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-base transition">+</button>
+    <div class="h-4 w-px bg-slate-200 mx-1"></div>
+    <button onclick="resetZoom()" class="text-xs text-blue-600 font-semibold px-2 hover:underline">Fit</button>
+  </footer>
+
+  <!-- Pan / Zoom JavaScript Engine -->
+  <script>
+    const viewport = document.getElementById('viewport');
+    const board = document.getElementById('board');
+    const zoomIndicator = document.getElementById('zoom-indicator');
+
+    let scale = 0.85;
+    let panX = 50;
+    let panY = 80;
+    let isPanning = false;
+    let startX = 0;
+    let startY = 0;
+
+    function updateTransform() {
+      board.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+      zoomIndicator.textContent = `${Math.round(scale * 100)}%`;
+    }
+
+    viewport.addEventListener('mousedown', (e) => {
+      // Don't pan if clicking an interactive button
+      if (e.target.closest('button')) return;
+      isPanning = true;
+      startX = e.clientX - panX;
+      startY = e.clientY - panY;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isPanning) return;
+      panX = e.clientX - startX;
+      panY = e.clientY - startY;
+      updateTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+      isPanning = false;
+    });
+
+    // Mouse wheel zoom
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
+      const newScale = Math.min(Math.max(scale * zoomFactor, 0.35), 2.2);
+      
+      // Zoom toward mouse pointer
+      const rect = viewport.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      panX = mouseX - (mouseX - panX) * (newScale / scale);
+      panY = mouseY - (mouseY - panY) * (newScale / scale);
+      scale = newScale;
+      updateTransform();
+    }, { passive: false });
+
+    function changeZoom(delta) {
+      scale = Math.min(Math.max(scale + delta, 0.35), 2.2);
+      updateTransform();
+    }
+
+    function resetZoom() {
+      scale = 0.80;
+      panX = 40;
+      panY = 75;
+      updateTransform();
+    }
+
+    // Auto-focus frame with smooth pan transition
+    function focusFrame(frameId) {
+      const frame = document.getElementById(frameId);
+      if (!frame) return;
+      const left = parseInt(frame.style.left, 10);
+      const top = parseInt(frame.style.top, 10);
+      
+      scale = 0.95;
+      panX = 80 - left * scale;
+      panY = 90 - top * scale;
+      board.style.transition = 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)';
+      updateTransform();
+      setTimeout(() => {
+        board.style.transition = 'transform 0.075s ease-out';
+      }, 450);
+    }
+
+    // Initial positioning
+    updateTransform();
+  </script>
+</body>
+</html>
