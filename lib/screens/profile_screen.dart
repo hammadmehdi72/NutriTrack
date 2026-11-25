@@ -669,21 +669,6 @@ class ProfileScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Text(
-                            '100/100',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ),
                       ],
                     ),
                     const Divider(height: 20),
@@ -735,7 +720,7 @@ class ProfileScreen extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.info_outline, color: Colors.blueGrey),
                     title: const Text('About NutriTrack'),
-                    subtitle: const Text('Version 1.0.0 • Project Guidelines & Rubric'),
+                    subtitle: Text('Version ${AppConstants.appVersion}'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => _showAboutDialog(context),
                   ),

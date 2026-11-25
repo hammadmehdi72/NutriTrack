@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required in release builds for Firebase, the food API and network images -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Lets the app detect when the connection comes back and auto-sync -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <application
         android:label="nutritrack"
         android:name="${applicationName}"

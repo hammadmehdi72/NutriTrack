@@ -53,7 +53,11 @@ class NutritionInfo {
       protein100g: parseNutrient(nutriments['proteins_100g']),
       carbs100g: parseNutrient(nutriments['carbohydrates_100g']),
       fat100g: parseNutrient(nutriments['fat_100g']),
-      imageUrl: json['image_url'] ?? json['image_front_url'],
+      // Prefer the small thumbnail: the full-size photo is slow to load in a list.
+      imageUrl: json['image_front_small_url'] ??
+          json['image_small_url'] ??
+          json['image_front_url'] ??
+          json['image_url'],
       ingredientsText: json['ingredients_text']?.toString() ?? 'No ingredients listed',
       servingSize: json['serving_size']?.toString() ?? '100g',
     );

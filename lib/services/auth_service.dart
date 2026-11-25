@@ -54,12 +54,11 @@ class AuthService extends ChangeNotifier {
     }
 
     if (_isFirebaseAvailable && _firebaseAuth != null) {
-      // Firebase persists its own session across restarts. "Remember me" off
-      // means the user must log in again on the next launch.
+      // Firebase persists its own session across restarts, so a returning user
+      // is logged in automatically until they tap Log Out. "Remember me" only
+      // controls whether the email is pre-filled on the login screen.
       final existing = _firebaseAuth!.currentUser;
-      if (existing != null && !_rememberMe) {
-        await _firebaseAuth!.signOut();
-      } else if (existing != null) {
+      if (existing != null) {
         _setUser(existing.uid, existing.email, existing.displayName);
       }
 
@@ -73,11 +72,11 @@ class AuthService extends ChangeNotifier {
         notifyListeners();
       });
     } else {
-      // Local mode: restore the saved session only when "remember me" was ticked.
+      // Local mode: restore the saved session until the user logs out.
       final savedUid = prefs.getString(AppConstants.prefKeyCurrentUserId);
       final savedEmail = prefs.getString(AppConstants.prefKeyCurrentUserEmail);
       final savedName = prefs.getString(AppConstants.prefKeyUserName);
-      if (_rememberMe && savedUid != null && savedUid.isNotEmpty && savedEmail != null) {
+      if (savedUid != null && savedUid.isNotEmpty && savedEmail != null) {
         _setUser(savedUid, savedEmail, savedName);
       }
     }
@@ -280,10 +279,16 @@ class AuthService extends ChangeNotifier {
     if (_currentUserName != null) {
       await prefs.setString(AppConstants.prefKeyUserName, _currentUserName!);
     }
-    if (_rememberMe && _currentUserEmail != null) {
-      await prefs.setString(AppConstants.prefKeySavedEmail, _currentUserEmail!);
+    if (_currentUserEmail != null) {
+      // Session (cleared on logout) is always kept so the user stays signed in.
       await prefs.setString(AppConstants.prefKeyCurrentUserEmail, _currentUserEmail!);
       await prefs.setString(AppConstants.prefKeyCurrentUserId, _currentUserUid ?? '');
+      // "Remember me" decides whether the email is pre-filled next time.
+      if (_rememberMe) {
+        await prefs.setString(AppConstants.prefKeySavedEmail, _currentUserEmail!);
+      } else {
+        await prefs.remove(AppConstants.prefKeySavedEmail);
+      }
     }
   }
 

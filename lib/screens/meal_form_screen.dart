@@ -40,8 +40,48 @@ class _MealFormScreenState extends State<MealFormScreen> {
   String? _existingImageUrl;
   String? _existingLocalPath;
   bool _isSubmitting = false;
+  bool _saved = false;
+  late String _initialSnapshot;
 
   bool get _isEditing => widget.existingMeal != null;
+
+  /// A fingerprint of everything the user can change, used to detect edits.
+  String _snapshot() => [
+        _nameController.text,
+        _caloriesController.text,
+        _proteinController.text,
+        _carbsController.text,
+        _fatController.text,
+        _notesController.text,
+        _selectedCategory,
+        _isFavorite,
+        _selectedImageFile?.path,
+        _existingImageUrl,
+      ].join('|');
+
+  bool get _hasUnsavedChanges => !_saved && _snapshot() != _initialSnapshot;
+
+  /// Back button handling: ask before throwing away a half-filled form.
+  Future<void> _confirmDiscard() async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Discard changes?'),
+        content: const Text('You have unsaved changes to this meal. Leave without saving?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep Editing')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Discard', style: TextStyle(color: Colors.redAccent)),
+          ),
+        ],
+      ),
+    );
+    if (discard == true && mounted) {
+      setState(() => _saved = true); // lets the pop go through
+      Navigator.pop(context);
+    }
+  }
 
   @override
   void initState() {
@@ -57,6 +97,7 @@ class _MealFormScreenState extends State<MealFormScreen> {
     _isFavorite = m?.isFavorite ?? false;
     _existingImageUrl = m?.imageUrl;
     _existingLocalPath = m?.localImagePath;
+    _initialSnapshot = _snapshot();
   }
 
   Future<void> _openAiScanner() async {
@@ -227,6 +268,7 @@ class _MealFormScreenState extends State<MealFormScreen> {
       }
 
       if (!mounted) return;
+      _saved = true;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(_isEditing ? 'Meal updated successfully!' : 'Meal added to diary!'),
@@ -251,6 +293,24 @@ class _MealFormScreenState extends State<MealFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Back is always intercepted (typing doesn't rebuild the widget, so canPop
+    // can't track edits). Leave straight away if nothing changed, else confirm.
+    return PopScope(
+      canPop: _saved,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_hasUnsavedChanges) {
+          _confirmDiscard();
+        } else {
+          setState(() => _saved = true);
+          Navigator.pop(context);
+        }
+      },
+      child: _buildForm(context),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEditing ? 'Edit Meal' : 'Log New Meal'),
