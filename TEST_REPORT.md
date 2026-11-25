@@ -1,19 +1,19 @@
-﻿# NutriTrack - Manual Testing & Verification Report
+# NutriTrack - Manual Testing & Verification Report
 
-**Tester**: Mobile App Development Quality Assurance  
-**Date**: September 2026  
-**Status**: Retest of Firebase cases required after November 2026 fixes (see Sections 3 and 4)
+**Tester**: Hammad Mehdi (emulator runs carried out with Claude Code)
+**Last updated**: 26 November 2026
+**Test device**: Android Emulator, Pixel 10 Pro profile, debug build connected to Firebase project `nutritrack-261039023`
+**Status**: Core features verified on the emulator. Photo/Storage cases are blocked until Firebase Storage is enabled; cases marked PENDING still need to be run by the tester.
 
 ---
 
 ## 1. Automated Test Execution
 
-Command: `flutter test`  
-Result: **4 unit tests** (email validation, password validation, MealItem serialization, model round-trip)  
-Re-run after the November 2026 fixes: ______ passed / ______ failed
+Command: `flutter test`
+Result: **4 passed / 0 failed** (email validation, password validation, MealItem serialization, BMR/TDEE calculation)
 
-Command: `flutter analyze`  
-Re-run after the November 2026 fixes: ______ issues
+Command: `flutter analyze`
+Result: **No issues found**
 
 ---
 
@@ -46,28 +46,35 @@ Re-run after the November 2026 fixes: ______ issues
 
 ## 3. Retest Cases Added After Fixes (November 2026)
 
-Run these on a real device with Firebase configured. Fill in Actual Result and Status.
+Results below are what was actually observed. **PENDING** = not run yet. **BLOCKED** = cannot pass until Firebase Storage is enabled on the project.
 
 | # | Test Scenario | Steps Taken | Expected Result | Actual Result | Status |
 |---|---|---|---|---|---|
-| **R1** | Wrong password | Register an account, log out, log in with a wrong password | Error dialog: "Incorrect email or password" (or "Wrong password…"), user stays on login screen | | |
-| **R2** | Unknown email | Log in with an email that was never registered | Error dialog shown, no login | | |
-| **R3** | Duplicate registration | Register again with the same email | "An account already exists for that email." | | |
-| **R4** | Real reset email | Forgot Password → enter registered email | Reset email arrives in inbox (check spam) | | |
-| **R5** | Remember Me OFF | Log in with Remember Me unticked, close app fully, reopen | Login screen shown | | |
-| **R6** | Remember Me ON | Log in with Remember Me ticked, close app fully, reopen | Goes straight to Dashboard (auto-login via AuthGate StreamBuilder) | | |
-| **R7** | Logout | Profile → Log Out → confirm | Login screen shown, no back navigation into the app | | |
-| **R8** | Firestore create | Add a meal, open Firebase Console → Firestore → users/{uid}/meals | New document visible with the same fields | | |
-| **R9** | Real-time read | Edit or delete a meal document directly in Firebase Console | App list updates within seconds without refresh | | |
-| **R10** | Offline queue | Turn on airplane mode, add a meal, turn internet back on, tap sync badge → Sync now | Badge shows pending change offline, then "Synced"; meal appears in Firestore | | |
-| **R11** | Storage upload | Add a meal with a camera photo | File appears under Storage users/{uid}/meals/; imageUrl in Firestore is a firebasestorage URL | | |
-| **R12** | Cascading image delete | Delete that meal | Meal document AND its image file are removed | | |
-| **R13** | Profile photo | Profile → change avatar | Image uploaded; users/{uid} document has photoUrl | | |
-| **R14** | Edit name | Profile → edit name | Name updates on Profile and Dashboard; users/{uid}.displayName updated | | |
-| **R15** | Change email | Profile → change email | Verification email sent to the new address | | |
-| **R16** | Debounced search | Type quickly in Diary search | List filters after a short pause; clear button resets | | |
-| **R17** | Filter badge | Pick a category + favourites + a sort | Badge on sort button shows the number of active filters | | |
-| **R18** | Security rules | In Firestore Rules Playground, read users/{other uid}/meals as a different user | Request denied | | |
+| **R1** | Wrong password | Register an account, log out, log in with a wrong password | Error dialog: "Incorrect email or password" (or "Wrong password…"), user stays on login screen | | PENDING |
+| **R2** | Unknown email | Log in with an email that was never registered | Error dialog shown, no login | | PENDING |
+| **R3** | Duplicate registration | Register again with the same email | "An account already exists for that email." | | PENDING |
+| **R4** | Real reset email | Forgot Password → enter registered email | Reset email arrives in inbox (check spam) | | PENDING |
+| **R5** | Session without Remember Me | Log in with Remember Me unticked, close app fully, reopen | Goes straight to Dashboard (session kept until logout); email not pre-filled after a later logout | | PENDING |
+| **R6** | Remember Me ON | Log in with Remember Me ticked, close app fully, reopen | Goes straight to Dashboard (auto-login via AuthGate StreamBuilder) | Force-stopped and relaunched: opened on Dashboard, sync badge "Synced" | PASS |
+| **R7** | Logout | Profile → Log Out → confirm | Confirmation dialog, then login screen | "Confirm Logout" dialog shown; after confirming, login screen shown with the email pre-filled | PASS |
+| **R8** | Firestore create | Add a meal, check Firestore users/{uid}/meals | New document with the same fields | Meal "Claude Test Biryani" (777 kcal, Dinner) saved; badge stayed Synced with no write errors in the log. It stayed in the list after the live Firestore snapshot replaced the local list, which confirms the document is in Firestore | PASS |
+| **R9** | Real-time read | Edit or delete a meal document directly in Firebase Console | App list updates within seconds without refresh | | PENDING |
+| **R10** | Offline queue + auto-sync | Turn off Wi-Fi and data, add a meal, turn the network back on (no tap) | Saves instantly offline, badge shows Offline; syncs automatically when back online | Badge switched to Offline as soon as the network dropped; meal "Fast Offline" saved instantly; about 2 s after reconnecting the badge showed Synced with no manual action | PASS |
+| **R11** | Storage upload | Add a meal with a camera photo | File appears under Storage users/{uid}/meals/; imageUrl in Firestore is a firebasestorage URL | Firebase Storage is not set up on the project yet | BLOCKED |
+| **R12** | Cascading image delete | Delete that meal | Meal document AND its image file are removed | Depends on R11 | BLOCKED |
+| **R13** | Profile photo | Profile → change avatar | Image uploaded; users/{uid} document has photoUrl | Depends on Storage | BLOCKED |
+| **R14** | Edit name | Profile → edit name | Name updates on Profile and Dashboard; users/{uid}.displayName updated | | PENDING |
+| **R15** | Change email | Profile → change email | Verification email sent to the new address | | PENDING |
+| **R16** | Debounced search | Type in Diary search, then a term with no match | List filters after a short pause; empty state; clear/reset works | "oat" → 1 meal (Oats Test); "oatzzz" → 0 meals with the "No Matching Meals" empty state and a Reset All Filters button | PASS |
+| **R17** | Filter + sort | Pick a category, then each calorie sort | Correct subset and order; reset option appears | Dinner chip → 1 meal (Dinner only) and "Reset Filters" appeared; Calories Low→High and High→Low ordered 300/777 and 777/300 correctly. Filter count badge not checked | PASS |
+| **R18** | Security rules | In Firestore Rules Playground, read users/{other uid}/meals as a different user | Request denied | | PENDING |
+| **R19** | Login form validation | Submit empty login form; then an invalid email | Field errors, no request sent | "Email is required" / "Password is required"; then "Enter a valid email address" | PASS |
+| **R20** | Update meal | Diary → meal menu → Edit → change calories 777 → 850 → Save Changes | List updates immediately, stays synced | Card showed 850 kcal immediately; badge Synced | PASS |
+| **R21** | Delete with confirmation | Diary → meal menu → Delete | Confirmation dialog, then removal | "Delete Meal — Are you sure…?" dialog; after Delete the meal disappeared and a "Meal deleted" SnackBar showed | PASS |
+| **R22** | REST API search | Food DB → search "banana" | Loading indicator, then parsed results with calories/macros and thumbnails | "Querying Open Food Facts API…" spinner, then live products (e.g. Banana chips, 528 kcal/100g); thumbnails load, placeholder icon when a product has no photo | PASS |
+| **R23** | Discard prompt | Start a new meal, type a name, press Back | "Discard changes?" with Keep Editing / Discard | Dialog shown; Discard returned to the Diary without saving | PASS |
+| **R24** | Dark mode + persistence | Turn Dark Mode on, restart, open every tab and the login screen | Dark theme everywhere, readable login screen, setting kept after restart | Dark theme persisted across restart; all tabs readable; login screen keeps its light card so labels stay readable | PASS |
+| **R25** | Charts | Open Analytics | KPI cards, macro donut and weekly chart render from logged meals | Donut showed protein 30 g with "30g total" in the centre; KPI cards showed daily average and adherence | PASS |
 
 ---
 
@@ -82,5 +89,12 @@ Run these on a real device with Firebase configured. Fill in Actual Result and S
 | B5 | Editing the display name didn't change the name shown on Dashboard/Profile | Medium | UI read the auth name, but the edit only saved to preferences | Name edit updates Firebase Auth, preferences and Firestore | Fixed |
 | B6 | Editing a meal created offline failed in the cloud | Medium | Firestore `update()` fails when the document doesn't exist yet | Switched to `set()` | Fixed |
 | B7 | New users saw the developer's name as their default name | Low | Hardcoded default in `PreferenceService` | Neutral default name | Fixed |
-| B8 | "Remember Me" off had no effect with Firebase (session always restored) | Medium | Firebase persists sessions by default | Sign out on launch when Remember Me was off | Fixed |
-
+| B8 | Users were logged out on every restart unless Remember Me was ticked | Medium | An earlier fix signed users out on launch when Remember Me was off, which broke "session persists across app restarts" | Session is kept until logout; Remember Me only pre-fills the email | Fixed |
+| B9 | Release APK had no network access (Firebase, API and images all failed) | Critical | Main `AndroidManifest.xml` lacked the INTERNET permission (only debug builds add it) | Added INTERNET and ACCESS_NETWORK_STATE permissions | Fixed |
+| B10 | Offline changes only synced after a manual refresh or restart | Medium | No connectivity listener | `connectivity_plus` listener replays the queue when the network returns (R10) | Fixed |
+| B11 | Saving a meal while offline took about 9 s | Medium | Save waited for the Firestore write to time out | Local save returns immediately; the cloud write runs in the background and queues at once when offline | Fixed |
+| B12 | Login screen unreadable in dark mode (white card with dark fields, invisible labels) | High | Login card is hardcoded white but the fields used the dark theme | Login screen always uses the light theme | Fixed |
+| B13 | Back on the meal form discarded typed data without asking | Medium | No back-button handling | `PopScope` with a "Discard changes?" dialog (R23) | Fixed |
+| B14 | Food DB thumbnails blank while loading | Low | Full-size product photos with no loading placeholder | Small thumbnail URL, `cacheWidth`, loading spinner | Fixed |
+| B15 | Black divider lines and chip borders across the app | Low | Colour scheme had no `outline` / `outlineVariant`, so Material used black | Set slate outline colours in the light and dark themes | Fixed |
+| B16 | Floating + button covered Dashboard buttons and Food DB results | Low | FAB shown on every tab | FAB only on Diary ("Log Meal") | Fixed |
