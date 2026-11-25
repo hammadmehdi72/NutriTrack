@@ -264,6 +264,19 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
  ? Image.network(
  item.imageUrl!,
  fit: BoxFit.cover,
+ cacheWidth: 192,
+ // Placeholder while the thumbnail downloads
+ loadingBuilder: (c, child, progress) => progress == null
+ ? child
+ : Container(
+ color: Colors.grey.shade200,
+ alignment: Alignment.center,
+ child: const SizedBox(
+ width: 18,
+ height: 18,
+ child: CircularProgressIndicator(strokeWidth: 2),
+ ),
+ ),
  errorBuilder: (c, e, s) => Container(
  color: Colors.grey.shade200,
  child: const Icon(Icons.fastfood, color: Colors.grey),

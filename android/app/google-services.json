@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "878472691595",
+    "project_id": "nutritrack-261039023",
+    "storage_bucket": "nutritrack-261039023.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:878472691595:android:51f06606f72b9ccc37798e",
+        "android_client_info": {
+          "package_name": "com.nutritrack.nutritrack"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDRTNSxk22BorRbRzGf-fmmiynfLg2COPo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../utils/constants.dart';
+import '../utils/theme.dart';
 import '../utils/validators.dart';
 import '../widgets/brand_logo.dart';
 import '../widgets/password_security_widget.dart';
@@ -272,6 +273,15 @@ class _AuthScreenState extends State<AuthScreen>
 
   @override
   Widget build(BuildContext context) {
+    // The login card is designed as a white sheet on a dark hero, so this
+    // screen always uses the light theme, even when the app is in dark mode.
+    return Theme(
+      data: AppTheme.lightTheme,
+      child: Builder(builder: _buildAuthScreen),
+    );
+  }
+
+  Widget _buildAuthScreen(BuildContext context) {
     final authService = Provider.of<AuthService>(context);
     final size = MediaQuery.of(context).size;
 

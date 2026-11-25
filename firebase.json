@@ -1,0 +1,5 @@
+{
+  "flutter": {"platforms":{"android":{"default":{"projectId":"nutritrack-261039023","appId":"1:878472691595:android:51f06606f72b9ccc37798e","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"nutritrack-261039023","configurations":{"android":"1:878472691595:android:51f06606f72b9ccc37798e"}}}}},
+  "firestore": {"rules": "firestore.rules"},
+  "storage": {"rules": "storage.rules"}
+}

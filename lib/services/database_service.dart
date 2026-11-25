@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/meal_item.dart';
 import '../utils/constants.dart';
@@ -17,6 +18,8 @@ enum SyncStatus { synced, syncing, offline }
 /// permission-denied, ...) the operation is queued and replayed by [syncData].
 /// A Firestore snapshots() listener keeps the list in real-time sync, and
 /// [mealsStream] exposes the list to StreamBuilder widgets.
+/// A connectivity listener replays the queue automatically as soon as the
+/// device comes back online.
 class DatabaseService extends ChangeNotifier {
   FirebaseFirestore? _firestore;
   bool _isFirestoreAvailable = false;
@@ -29,6 +32,9 @@ class DatabaseService extends ChangeNotifier {
   String? _lastError;
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteSub;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  bool _isOnline = true;
+  bool _isSyncing = false;
   final StreamController<List<MealItem>> _mealsController =
       StreamController<List<MealItem>>.broadcast();
 
@@ -42,6 +48,7 @@ class DatabaseService extends ChangeNotifier {
   bool get isCloudAvailable => _isFirestoreAvailable;
   int get pendingQueueCount => _offlineQueue.length;
   String? get lastError => _lastError;
+  bool get isOnline => _isOnline;
 
   @override
   void notifyListeners() {
@@ -72,9 +79,34 @@ class DatabaseService extends ChangeNotifier {
 
     await _loadLocalMeals();
     await _loadOfflineQueue();
+    await _startConnectivityWatch();
 
     if (_currentUserId != null) {
       await syncData();
+    }
+  }
+
+  static bool _hasNetwork(List<ConnectivityResult> results) =>
+      results.any((r) => r != ConnectivityResult.none);
+
+  /// Watches the network. Going offline flips the sync indicator; coming back
+  /// online replays the offline queue and re-attaches the live listener.
+  Future<void> _startConnectivityWatch() async {
+    try {
+      final connectivity = Connectivity();
+      _isOnline = _hasNetwork(await connectivity.checkConnectivity());
+      _connectivitySub = connectivity.onConnectivityChanged.listen((results) {
+        final wasOnline = _isOnline;
+        _isOnline = _hasNetwork(results);
+        if (!_isOnline) {
+          _syncStatus = SyncStatus.offline;
+          notifyListeners();
+        } else if (!wasOnline && _currentUserId != null) {
+          syncData();
+        }
+      });
+    } catch (e) {
+      debugPrint('Connectivity monitoring unavailable: $e');
     }
   }
 
@@ -149,7 +181,8 @@ class DatabaseService extends ChangeNotifier {
 
   /// Runs a Firestore write; on failure records a friendly error and queues the op.
   Future<void> _cloudWrite(Future<void> Function() write, Map<String, dynamic> queuedOp) async {
-    if (!_canUseCloud) {
+    // Known to be offline: queue straight away instead of waiting for a timeout.
+    if (!_canUseCloud || !_isOnline) {
       await _enqueue(queuedOp);
       return;
     }
@@ -193,15 +226,18 @@ class DatabaseService extends ChangeNotifier {
   }
 
   // ── CRUD ───────────────────────────────────────────────────────────────────
+  // Each operation saves locally and returns at once; the cloud write runs in
+  // the background (unawaited) and queues itself if it fails, so the UI never
+  // waits on the network.
 
   Future<void> addMeal(MealItem meal) async {
     _meals.insert(0, meal);
     await _saveLocalMeals();
     notifyListeners();
-    await _cloudWrite(
+    unawaited(_cloudWrite(
       () => _mealsRef().doc(meal.id).set(meal.toMap()),
       {'action': 'create', 'meal': meal.toMap()},
-    );
+    ));
   }
 
   Future<void> updateMeal(MealItem updatedMeal) async {
@@ -212,10 +248,10 @@ class DatabaseService extends ChangeNotifier {
     notifyListeners();
     // set() instead of update() so editing a meal that only exists locally
     // (e.g. created offline) still works.
-    await _cloudWrite(
+    unawaited(_cloudWrite(
       () => _mealsRef().doc(updatedMeal.id).set(updatedMeal.toMap()),
       {'action': 'update', 'meal': updatedMeal.toMap()},
-    );
+    ));
   }
 
   Future<void> deleteMeal(String mealId) async {
@@ -234,10 +270,10 @@ class DatabaseService extends ChangeNotifier {
       }
     }
 
-    await _cloudWrite(
+    unawaited(_cloudWrite(
       () => _mealsRef().doc(mealId).delete(),
       {'action': 'delete', 'mealId': mealId},
-    );
+    ));
   }
 
   Future<void> toggleFavorite(String mealId) async {
@@ -257,6 +293,9 @@ class DatabaseService extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    // Connectivity events can fire several times in a row; run one sync at a time.
+    if (_isSyncing) return;
+    _isSyncing = true;
 
     _syncStatus = SyncStatus.syncing;
     notifyListeners();
@@ -285,6 +324,7 @@ class DatabaseService extends ChangeNotifier {
       _lastError = 'Sync failed. Will retry when the connection is back.';
       _syncStatus = SyncStatus.offline;
     } finally {
+      _isSyncing = false;
       notifyListeners();
     }
   }
@@ -361,6 +401,7 @@ class DatabaseService extends ChangeNotifier {
   @override
   void dispose() {
     _remoteSub?.cancel();
+    _connectivitySub?.cancel();
     _mealsController.close();
     super.dispose();
   }
