@@ -1,5 +1,5 @@
 name: nutritrack
-description: "A new Flutter project."
+description: "NutriTrack - offline-first nutrition tracker built with Flutter and Firebase."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -42,6 +42,7 @@ dependencies:
   share_plus: ^13.3.0
   intl: ^0.20.3
   uuid: ^4.6.0
+  crypto: ^3.0.7
   firebase_core: ^4.15.0
   firebase_auth: ^6.7.0
   cloud_firestore: ^6.10.0

@@ -9,6 +9,14 @@ import '../utils/constants.dart';
 
 enum SyncStatus { synced, syncing, offline }
 
+/// Offline-first meal repository.
+///
+/// Every write goes to local storage (shared_preferences) first so the UI updates
+/// instantly and nothing is lost offline. The same write is then sent to Cloud
+/// Firestore at users/{uid}/meals/{mealId}. If that fails (no internet,
+/// permission-denied, ...) the operation is queued and replayed by [syncData].
+/// A Firestore snapshots() listener keeps the list in real-time sync, and
+/// [mealsStream] exposes the list to StreamBuilder widgets.
 class DatabaseService extends ChangeNotifier {
   FirebaseFirestore? _firestore;
   bool _isFirestoreAvailable = false;
@@ -18,11 +26,36 @@ class DatabaseService extends ChangeNotifier {
   List<Map<String, dynamic>> _offlineQueue = [];
   SyncStatus _syncStatus = SyncStatus.synced;
   bool _isLoading = false;
+  String? _lastError;
+
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteSub;
+  final StreamController<List<MealItem>> _mealsController =
+      StreamController<List<MealItem>>.broadcast();
+
+  /// Set from main.dart so deleting a meal also deletes its photo (cascading delete).
+  Future<void> Function(String? imageUrl)? imageDeleter;
 
   List<MealItem> get meals => List.unmodifiable(_meals);
+  Stream<List<MealItem>> get mealsStream => _mealsController.stream;
   SyncStatus get syncStatus => _syncStatus;
   bool get isLoading => _isLoading;
+  bool get isCloudAvailable => _isFirestoreAvailable;
   int get pendingQueueCount => _offlineQueue.length;
+  String? get lastError => _lastError;
+
+  @override
+  void notifyListeners() {
+    if (!_mealsController.isClosed) {
+      _mealsController.add(List.unmodifiable(_meals));
+    }
+    super.notifyListeners();
+  }
+
+  CollectionReference<Map<String, dynamic>> _mealsRef() =>
+      _firestore!.collection('users').doc(_currentUserId).collection('meals');
+
+  bool get _canUseCloud =>
+      _isFirestoreAvailable && _firestore != null && _currentUserId != null;
 
   Future<void> initialize(String? userId) async {
     _currentUserId = userId;
@@ -45,15 +78,19 @@ class DatabaseService extends ChangeNotifier {
     }
   }
 
-  void updateUserId(String? userId) {
-    if (_currentUserId != userId) {
-      _currentUserId = userId;
-      _loadLocalMeals();
-      if (_currentUserId != null) {
-        syncData();
-      }
+  Future<void> updateUserId(String? userId) async {
+    if (_currentUserId == userId) return;
+    await _remoteSub?.cancel();
+    _remoteSub = null;
+    _currentUserId = userId;
+    await _loadLocalMeals();
+    await _loadOfflineQueue();
+    if (_currentUserId != null) {
+      await syncData();
     }
   }
+
+  String _localKey(String base) => '${base}_${_currentUserId ?? "guest"}';
 
   Future<void> _loadLocalMeals() async {
     _isLoading = true;
@@ -61,14 +98,13 @@ class DatabaseService extends ChangeNotifier {
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      final key = '${AppConstants.prefKeyLocalMeals}_${_currentUserId ?? "guest"}';
-      final jsonStr = prefs.getString(key);
+      final jsonStr = prefs.getString(_localKey(AppConstants.prefKeyLocalMeals));
 
       if (jsonStr != null && jsonStr.isNotEmpty) {
         final List<dynamic> list = json.decode(jsonStr);
         _meals = list.map((item) => MealItem.fromMap(item as Map<String, dynamic>)).toList();
       } else {
-        // Seed some starter data if first run
+        // Seed starter data on first run so the demo has content
         _meals = _getStarterMeals();
         await _saveLocalMeals();
       }
@@ -83,116 +119,125 @@ class DatabaseService extends ChangeNotifier {
 
   Future<void> _saveLocalMeals() async {
     final prefs = await SharedPreferences.getInstance();
-    final key = '${AppConstants.prefKeyLocalMeals}_${_currentUserId ?? "guest"}';
     final jsonStr = json.encode(_meals.map((m) => m.toMap()).toList());
-    await prefs.setString(key, jsonStr);
+    await prefs.setString(_localKey(AppConstants.prefKeyLocalMeals), jsonStr);
   }
 
   Future<void> _loadOfflineQueue() async {
     final prefs = await SharedPreferences.getInstance();
-    final key = '${AppConstants.prefKeyOfflineQueue}_${_currentUserId ?? "guest"}';
-    final jsonStr = prefs.getString(key);
+    final jsonStr = prefs.getString(_localKey(AppConstants.prefKeyOfflineQueue));
+    _offlineQueue = [];
     if (jsonStr != null && jsonStr.isNotEmpty) {
       final List<dynamic> list = json.decode(jsonStr);
       _offlineQueue = list.map((item) => Map<String, dynamic>.from(item)).toList();
-      if (_offlineQueue.isNotEmpty) {
-        _syncStatus = SyncStatus.offline;
-      }
     }
+    _syncStatus = _offlineQueue.isNotEmpty ? SyncStatus.offline : SyncStatus.synced;
+    notifyListeners();
   }
 
   Future<void> _saveOfflineQueue() async {
     final prefs = await SharedPreferences.getInstance();
-    final key = '${AppConstants.prefKeyOfflineQueue}_${_currentUserId ?? "guest"}';
-    final jsonStr = json.encode(_offlineQueue);
-    await prefs.setString(key, jsonStr);
+    await prefs.setString(_localKey(AppConstants.prefKeyOfflineQueue), json.encode(_offlineQueue));
     _syncStatus = _offlineQueue.isNotEmpty ? SyncStatus.offline : SyncStatus.synced;
     notifyListeners();
   }
+
+  Future<void> _enqueue(Map<String, dynamic> op) async {
+    _offlineQueue.add(op);
+    await _saveOfflineQueue();
+  }
+
+  /// Runs a Firestore write; on failure records a friendly error and queues the op.
+  Future<void> _cloudWrite(Future<void> Function() write, Map<String, dynamic> queuedOp) async {
+    if (!_canUseCloud) {
+      await _enqueue(queuedOp);
+      return;
+    }
+    try {
+      _syncStatus = SyncStatus.syncing;
+      notifyListeners();
+      await write().timeout(AppConstants.apiTimeout);
+      _lastError = null;
+      _syncStatus = _offlineQueue.isEmpty ? SyncStatus.synced : SyncStatus.offline;
+    } on FirebaseException catch (e) {
+      _lastError = firestoreErrorMessage(e);
+      debugPrint('Firestore write failed [${e.code}], queued: ${e.message}');
+      await _enqueue(queuedOp);
+    } on TimeoutException {
+      _lastError = 'Cloud save timed out. Saved on this device and will sync later.';
+      await _enqueue(queuedOp);
+    } catch (e) {
+      _lastError = 'Could not reach the cloud. Saved on this device and will sync later.';
+      debugPrint('Firestore write failed, queued: $e');
+      await _enqueue(queuedOp);
+    }
+    notifyListeners();
+  }
+
+  /// Maps Firestore error codes to user-friendly messages.
+  static String firestoreErrorMessage(FirebaseException e) {
+    switch (e.code) {
+      case 'permission-denied':
+        return 'Permission denied: you can only access your own data.';
+      case 'unavailable':
+        return 'Cloud is unavailable (offline). Changes will sync when you are back online.';
+      case 'unauthenticated':
+        return 'Your session expired. Please log in again.';
+      case 'not-found':
+        return 'That record no longer exists in the cloud.';
+      case 'deadline-exceeded':
+        return 'The cloud took too long to respond. Will retry automatically.';
+      default:
+        return 'Cloud error (${e.code}). Your data is safe on this device.';
+    }
+  }
+
+  // ── CRUD ───────────────────────────────────────────────────────────────────
 
   Future<void> addMeal(MealItem meal) async {
     _meals.insert(0, meal);
     await _saveLocalMeals();
     notifyListeners();
-
-    if (_isFirestoreAvailable && _firestore != null && _currentUserId != null) {
-      try {
-        _syncStatus = SyncStatus.syncing;
-        notifyListeners();
-        await _firestore!
-            .collection('users')
-            .doc(_currentUserId)
-            .collection('meals')
-            .doc(meal.id)
-            .set(meal.toMap());
-        _syncStatus = SyncStatus.synced;
-      } catch (e) {
-        debugPrint('Firestore write failed, enqueueing: ');
-        _offlineQueue.add({'action': 'create', 'meal': meal.toMap()});
-        await _saveOfflineQueue();
-      }
-    } else {
-      _offlineQueue.add({'action': 'create', 'meal': meal.toMap()});
-      await _saveOfflineQueue();
-    }
-    notifyListeners();
+    await _cloudWrite(
+      () => _mealsRef().doc(meal.id).set(meal.toMap()),
+      {'action': 'create', 'meal': meal.toMap()},
+    );
   }
 
   Future<void> updateMeal(MealItem updatedMeal) async {
     final index = _meals.indexWhere((m) => m.id == updatedMeal.id);
-    if (index != -1) {
-      _meals[index] = updatedMeal;
-      await _saveLocalMeals();
-      notifyListeners();
-
-      if (_isFirestoreAvailable && _firestore != null && _currentUserId != null) {
-        try {
-          _syncStatus = SyncStatus.syncing;
-          notifyListeners();
-          await _firestore!
-              .collection('users')
-              .doc(_currentUserId)
-              .collection('meals')
-              .doc(updatedMeal.id)
-              .update(updatedMeal.toMap());
-          _syncStatus = SyncStatus.synced;
-        } catch (e) {
-          _offlineQueue.add({'action': 'update', 'meal': updatedMeal.toMap()});
-          await _saveOfflineQueue();
-        }
-      } else {
-        _offlineQueue.add({'action': 'update', 'meal': updatedMeal.toMap()});
-        await _saveOfflineQueue();
-      }
-      notifyListeners();
-    }
+    if (index == -1) return;
+    _meals[index] = updatedMeal;
+    await _saveLocalMeals();
+    notifyListeners();
+    // set() instead of update() so editing a meal that only exists locally
+    // (e.g. created offline) still works.
+    await _cloudWrite(
+      () => _mealsRef().doc(updatedMeal.id).set(updatedMeal.toMap()),
+      {'action': 'update', 'meal': updatedMeal.toMap()},
+    );
   }
 
   Future<void> deleteMeal(String mealId) async {
-    _meals.removeWhere((m) => m.id == mealId);
+    final index = _meals.indexWhere((m) => m.id == mealId);
+    if (index == -1) return;
+    final removed = _meals.removeAt(index);
     await _saveLocalMeals();
     notifyListeners();
 
-    if (_isFirestoreAvailable && _firestore != null && _currentUserId != null) {
+    // Cascading delete: remove the meal photo from Firebase Storage too
+    if (imageDeleter != null) {
       try {
-        _syncStatus = SyncStatus.syncing;
-        notifyListeners();
-        await _firestore!
-            .collection('users')
-            .doc(_currentUserId)
-            .collection('meals')
-            .doc(mealId)
-            .delete();
-        _syncStatus = SyncStatus.synced;
+        await imageDeleter!(removed.imageUrl);
       } catch (e) {
-        _offlineQueue.add({'action': 'delete', 'mealId': mealId});
-        await _saveOfflineQueue();
+        debugPrint('Image delete failed for meal $mealId: $e');
       }
-    } else {
-      _offlineQueue.add({'action': 'delete', 'mealId': mealId});
-      await _saveOfflineQueue();
     }
-    notifyListeners();
+
+    await _cloudWrite(
+      () => _mealsRef().doc(mealId).delete(),
+      {'action': 'delete', 'mealId': mealId},
+    );
   }
 
   Future<void> toggleFavorite(String mealId) async {
@@ -203,8 +248,11 @@ class DatabaseService extends ChangeNotifier {
     }
   }
 
+  // ── Sync ───────────────────────────────────────────────────────────────────
+
+  /// Replays queued offline operations, then attaches the real-time listener.
   Future<void> syncData() async {
-    if (!_isFirestoreAvailable || _firestore == null || _currentUserId == null) {
+    if (!_canUseCloud) {
       _syncStatus = _offlineQueue.isNotEmpty ? SyncStatus.offline : SyncStatus.synced;
       notifyListeners();
       return;
@@ -214,85 +262,107 @@ class DatabaseService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // 1. Process queued offline mutations
       final queueCopy = List<Map<String, dynamic>>.from(_offlineQueue);
       for (final item in queueCopy) {
         final action = item['action'];
-        final mealRef = _firestore!.collection('users').doc(_currentUserId).collection('meals');
-
         if (action == 'create' || action == 'update') {
           final mealMap = Map<String, dynamic>.from(item['meal']);
-          await mealRef.doc(mealMap['id']).set(mealMap);
+          await _mealsRef().doc(mealMap['id']).set(mealMap).timeout(AppConstants.apiTimeout);
         } else if (action == 'delete') {
-          final mealId = item['mealId'] as String;
-          await mealRef.doc(mealId).delete();
+          await _mealsRef().doc(item['mealId'] as String).delete().timeout(AppConstants.apiTimeout);
         }
         _offlineQueue.remove(item);
+        await _saveOfflineQueue();
       }
-      await _saveOfflineQueue();
-
-      // 2. Fetch remote documents from Firestore
-      final snapshot = await _firestore!
-          .collection('users')
-          .doc(_currentUserId)
-          .collection('meals')
-          .orderBy('createdAt', descending: true)
-          .get();
-
-      if (snapshot.docs.isNotEmpty) {
-        _meals = snapshot.docs.map((doc) => MealItem.fromMap(doc.data())).toList();
-        await _saveLocalMeals();
-      }
-
+      _lastError = null;
+      _listenToRemote();
       _syncStatus = SyncStatus.synced;
+    } on FirebaseException catch (e) {
+      _lastError = firestoreErrorMessage(e);
+      _syncStatus = SyncStatus.offline;
     } catch (e) {
-      debugPrint('Sync failed: ');
+      debugPrint('Sync failed: $e');
+      _lastError = 'Sync failed. Will retry when the connection is back.';
       _syncStatus = SyncStatus.offline;
     } finally {
       notifyListeners();
     }
   }
 
-  // Statistics & Filtering Helpers
-  int get todayTotalCalories {
-    final now = DateTime.now();
-    return _meals
-        .where((m) => m.createdAt.year == now.year && m.createdAt.month == now.month && m.createdAt.day == now.day)
-        .fold(0, (acc, m) => acc + m.calories);
+  /// Real-time Firestore listener: any change in the cloud (including from
+  /// another device) updates the list and local cache immediately.
+  void _listenToRemote() {
+    _remoteSub?.cancel();
+    _remoteSub = _mealsRef()
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .listen((snapshot) async {
+      // Don't overwrite local changes that are still waiting to be uploaded
+      if (_offlineQueue.isNotEmpty) return;
+      final remote = snapshot.docs.map((doc) => MealItem.fromMap(doc.data())).toList();
+      final onlyStarterLocal = _meals.every((m) => m.id.startsWith('starter-'));
+      if (remote.isEmpty && onlyStarterLocal) return; // keep demo data for a brand-new user
+      _meals = remote;
+      _syncStatus = snapshot.metadata.hasPendingWrites ? SyncStatus.syncing : SyncStatus.synced;
+      await _saveLocalMeals();
+      notifyListeners();
+    }, onError: (Object e) {
+      _lastError = e is FirebaseException ? firestoreErrorMessage(e) : 'Live sync error: $e';
+      _syncStatus = SyncStatus.offline;
+      notifyListeners();
+    });
   }
 
-  double get todayTotalProtein {
-    final now = DateTime.now();
-    return _meals
-        .where((m) => m.createdAt.year == now.year && m.createdAt.month == now.month && m.createdAt.day == now.day)
-        .fold(0.0, (acc, m) => acc + m.protein);
+  /// Saves profile fields to users/{uid} (name, email, photoUrl, settings).
+  Future<void> saveUserProfile(Map<String, dynamic> data) async {
+    if (!_canUseCloud) return;
+    try {
+      await _firestore!
+          .collection('users')
+          .doc(_currentUserId)
+          .set({...data, 'updatedAt': DateTime.now().toIso8601String()}, SetOptions(merge: true))
+          .timeout(AppConstants.apiTimeout);
+    } on FirebaseException catch (e) {
+      _lastError = firestoreErrorMessage(e);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Profile save failed: $e');
+    }
   }
 
-  double get todayTotalCarbs {
+  // ── Statistics helpers ────────────────────────────────────────────────────
+
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  Iterable<MealItem> get _todayMeals {
     final now = DateTime.now();
-    return _meals
-        .where((m) => m.createdAt.year == now.year && m.createdAt.month == now.month && m.createdAt.day == now.day)
-        .fold(0.0, (acc, m) => acc + m.carbs);
+    return _meals.where((m) => _isSameDay(m.createdAt, now));
   }
 
-  double get todayTotalFat {
-    final now = DateTime.now();
-    return _meals
-        .where((m) => m.createdAt.year == now.year && m.createdAt.month == now.month && m.createdAt.day == now.day)
-        .fold(0.0, (acc, m) => acc + m.fat);
-  }
+  int get todayTotalCalories => _todayMeals.fold(0, (acc, m) => acc + m.calories);
+  double get todayTotalProtein => _todayMeals.fold(0.0, (acc, m) => acc + m.protein);
+  double get todayTotalCarbs => _todayMeals.fold(0.0, (acc, m) => acc + m.carbs);
+  double get todayTotalFat => _todayMeals.fold(0.0, (acc, m) => acc + m.fat);
 
   List<double> getWeeklyCalories() {
     final now = DateTime.now();
     final list = List<double>.filled(7, 0.0);
     for (int i = 0; i < 7; i++) {
       final day = now.subtract(Duration(days: 6 - i));
-      final caloriesOnDay = _meals
-          .where((m) => m.createdAt.year == day.year && m.createdAt.month == day.month && m.createdAt.day == day.day)
-          .fold(0, (acc, m) => acc + m.calories);
-      list[i] = caloriesOnDay.toDouble();
+      list[i] = _meals
+          .where((m) => _isSameDay(m.createdAt, day))
+          .fold(0, (acc, m) => acc + m.calories)
+          .toDouble();
     }
     return list;
+  }
+
+  @override
+  void dispose() {
+    _remoteSub?.cancel();
+    _mealsController.close();
+    super.dispose();
   }
 
   List<MealItem> _getStarterMeals() {

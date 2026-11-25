@@ -10,7 +10,7 @@ import '../services/preference_service.dart';
 import '../services/storage_service.dart';
 import '../utils/constants.dart';
 import '../widgets/brand_logo.dart';
-import 'auth_screen.dart';
+import '../utils/validators.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -28,6 +28,12 @@ class ProfileScreen extends StatelessWidget {
         file: picked,
       );
       await prefService.updateUserProfile(photo: uploadedUrl ?? picked.path);
+      if (!context.mounted) return;
+      // Store the download URL in Firestore at users/{uid}
+      if (uploadedUrl != null && uploadedUrl.startsWith('http')) {
+        await Provider.of<DatabaseService>(context, listen: false)
+            .saveUserProfile({'photoUrl': uploadedUrl});
+      }
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Profile photo updated!'), backgroundColor: AppColors.primary),
@@ -38,7 +44,9 @@ class ProfileScreen extends StatelessWidget {
 
   void _showEditNameDialog(BuildContext context) {
     final prefService = Provider.of<PreferenceService>(context, listen: false);
-    final controller = TextEditingController(text: prefService.userName);
+    final authService = Provider.of<AuthService>(context, listen: false);
+    final dbService = Provider.of<DatabaseService>(context, listen: false);
+    final controller = TextEditingController(text: authService.currentUserName);
 
     showDialog(
       context: context,
@@ -53,8 +61,79 @@ class ProfileScreen extends StatelessWidget {
           ElevatedButton(
             onPressed: () async {
               if (controller.text.trim().isNotEmpty) {
-                await prefService.updateUserProfile(name: controller.text.trim());
+                final newName = controller.text.trim();
+                try {
+                  await authService.updateDisplayName(newName);
+                  await prefService.updateUserProfile(name: newName);
+                  await dbService.saveUserProfile({'displayName': newName});
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Name updated')),
+                    );
+                  }
+                } catch (e) {
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(e.toString()), backgroundColor: Colors.redAccent),
+                    );
+                  }
+                }
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEditEmailDialog(BuildContext context) {
+    final authService = Provider.of<AuthService>(context, listen: false);
+    final dbService = Provider.of<DatabaseService>(context, listen: false);
+    final controller = TextEditingController(text: authService.currentUserEmail ?? '');
+    final formKey = GlobalKey<FormState>();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Change Email'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: controller,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'New email'),
+            validator: AppValidators.validateEmail,
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              if (!formKey.currentState!.validate()) return;
+              try {
+                final message = await authService.updateEmail(controller.text);
+                await dbService.saveUserProfile({'pendingEmail': controller.text.trim()});
                 if (ctx.mounted) Navigator.pop(ctx);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+                }
+              } catch (e) {
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (context.mounted) {
+                  showDialog(
+                    context: context,
+                    builder: (dCtx) => AlertDialog(
+                      title: const Text('Could not change email'),
+                      content: Text(e.toString()),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('OK')),
+                      ],
+                    ),
+                  );
+                }
               }
             },
             child: const Text('Save'),
@@ -333,13 +412,8 @@ class ProfileScreen extends StatelessWidget {
             onPressed: () async {
               Navigator.pop(ctx);
               final authService = Provider.of<AuthService>(context, listen: false);
+              // AuthGate's StreamBuilder returns to the login screen
               await authService.signOut();
-              if (context.mounted) {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const AuthScreen()),
-                  (route) => false,
-                );
-              }
             },
             child: const Text('Log Out', style: TextStyle(color: Colors.white)),
           ),
@@ -355,7 +429,7 @@ class ProfileScreen extends StatelessWidget {
     final dbService = Provider.of<DatabaseService>(context);
 
     final email = authService.currentUserEmail ?? 'user@example.com';
-    final name = authService.currentUserName ?? prefService.userName;
+    final name = authService.currentUserName;
 
     return Scaffold(
       appBar: AppBar(
@@ -423,7 +497,22 @@ class ProfileScreen extends StatelessWidget {
                               ),
                             ],
                           ),
-                          Text(email, style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(email,
+                                    style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                                    overflow: TextOverflow.ellipsis),
+                              ),
+                              IconButton(
+                                iconSize: 16,
+                                visualDensity: VisualDensity.compact,
+                                tooltip: 'Change email',
+                                icon: const Icon(Icons.alternate_email_rounded),
+                                onPressed: () => _showEditEmailDialog(context),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),

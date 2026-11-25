@@ -82,7 +82,7 @@ class DashboardScreen extends StatelessWidget {
     final prefService = Provider.of<PreferenceService>(context);
     final dbService = Provider.of<DatabaseService>(context);
 
-    final userName = authService.currentUserName ?? prefService.userName;
+    final userName = authService.currentUserName;
     final calorieGoal = prefService.dailyCalorieGoal;
     final consumedCalories = dbService.todayTotalCalories;
     final remainingCalories = (calorieGoal - consumedCalories).clamp(0, 10000);

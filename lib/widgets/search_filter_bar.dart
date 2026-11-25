@@ -101,7 +101,7 @@ class SearchFilterBar extends StatelessWidget {
               const SizedBox(width: 8),
               Badge(
                 isLabelVisible: activeFilterCount > 0,
-                label: Text(''),
+                label: Text('$activeFilterCount'),
                 child: IconButton.filledTonal(
                   icon: const Icon(Icons.sort),
                   onPressed: () => _showSortDialog(context),

@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/meal_item.dart';
 import '../services/database_service.dart';
+import '../utils/constants.dart';
 import '../widgets/meal_card.dart';
 import '../widgets/search_filter_bar.dart';
 import 'meal_form_screen.dart';
@@ -19,11 +21,21 @@ class _MealListScreenState extends State<MealListScreen> {
   String _selectedCategory = 'All';
   bool _showFavoritesOnly = false;
   String _selectedSort = 'newest';
+  Timer? _debounce;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// Debounced search: waits until the user pauses typing before filtering.
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: AppConstants.searchDebounceMs), () {
+      if (mounted) setState(() => _searchQuery = value);
+    });
   }
 
   int get _activeFilterCount {
@@ -39,6 +51,7 @@ class _MealListScreenState extends State<MealListScreen> {
       _selectedCategory = 'All';
       _showFavoritesOnly = false;
       _selectedSort = 'newest';
+      _debounce?.cancel();
       _searchController.clear();
       _searchQuery = '';
     });
@@ -119,7 +132,6 @@ class _MealListScreenState extends State<MealListScreen> {
   @override
   Widget build(BuildContext context) {
     final dbService = Provider.of<DatabaseService>(context);
-    final displayedMeals = _filterAndSortMeals(dbService.meals);
 
     return Scaffold(
       appBar: AppBar(
@@ -145,8 +157,9 @@ class _MealListScreenState extends State<MealListScreen> {
           // Search & Filter controls
           SearchFilterBar(
             searchController: _searchController,
-            onSearchChanged: (val) => setState(() => _searchQuery = val),
+            onSearchChanged: _onSearchChanged,
             onClearSearch: () => setState(() {
+              _debounce?.cancel();
               _searchController.clear();
               _searchQuery = '';
             }),
@@ -160,48 +173,69 @@ class _MealListScreenState extends State<MealListScreen> {
             onResetFilters: _resetFilters,
           ),
 
-          // Count bar
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '  found',
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-                ),
-                if (dbService.syncStatus == SyncStatus.syncing)
-                  const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-              ],
-            ),
-          ),
-
-          // Meals List
+          // Real-time meal list: StreamBuilder listens to DatabaseService.mealsStream,
+          // which emits on every local change and every Firestore snapshot.
           Expanded(
-            child: displayedMeals.isEmpty
-                ? _buildEmptyState(context)
-                : ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 80, top: 4),
-                    itemCount: displayedMeals.length,
-                    itemBuilder: (ctx, index) {
-                      final meal = displayedMeals[index];
-                      return MealCard(
-                        meal: meal,
-                        onEdit: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => MealFormScreen(existingMeal: meal)),
-                          );
-                        },
-                        onDelete: () => _confirmDelete(context, dbService, meal.id),
-                        onFavoriteToggle: () => dbService.toggleFavorite(meal.id),
-                      );
-                    },
-                  ),
+            child: StreamBuilder<List<MealItem>>(
+              stream: dbService.mealsStream,
+              initialData: dbService.meals,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(child: Text('Could not load meals: ${snapshot.error}'));
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final displayedMeals = _filterAndSortMeals(snapshot.data!);
+                return Column(
+                  children: [
+                      // Count bar
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${displayedMeals.length} ${displayedMeals.length == 1 ? 'meal' : 'meals'} found',
+                              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                            ),
+                            if (dbService.syncStatus == SyncStatus.syncing)
+                              const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                          ],
+                        ),
+                      ),
+
+                      // Meals List
+                      Expanded(
+                        child: displayedMeals.isEmpty
+                            ? _buildEmptyState(context)
+                            : ListView.builder(
+                                padding: const EdgeInsets.only(bottom: 80, top: 4),
+                                itemCount: displayedMeals.length,
+                                itemBuilder: (ctx, index) {
+                                  final meal = displayedMeals[index];
+                                  return MealCard(
+                                    meal: meal,
+                                    onEdit: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(builder: (_) => MealFormScreen(existingMeal: meal)),
+                                      );
+                                    },
+                                    onDelete: () => _confirmDelete(context, dbService, meal.id),
+                                    onFavoriteToggle: () => dbService.toggleFavorite(meal.id),
+                                  );
+                                },
+                              ),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ],
       ),

@@ -17,7 +17,7 @@ void main() async {
   try {
     await Firebase.initializeApp();
   } catch (e) {
-    debugPrint('Firebase not initialized: . Using local offline storage fallback.');
+    debugPrint('Firebase not initialized: $e. Using local offline storage fallback.');
   }
 
   // Pre-initialize services
@@ -32,6 +32,9 @@ void main() async {
 
   final dbService = DatabaseService();
   await dbService.initialize(authService.currentUserId);
+
+  // Cascading delete: removing a meal also removes its photo from Firebase Storage
+  dbService.imageDeleter = storageService.deleteImage;
 
   // Wire auth changes to DB user scope
   authService.authStateChanges.listen((userId) {

@@ -49,6 +49,11 @@ class AppConstants {
   static const String prefKeyUserActivity = 'nutritrack_user_activity';
   static const String prefKeyUserGoal = 'nutritrack_user_goal';
   static const String prefKeyGeminiApiKey = 'nutritrack_gemini_api_key';
+  static const String prefKeyLocalAccounts = 'nutritrack_local_accounts_json';
+
+  // Defaults
+  static const String defaultDisplayName = 'Health Enthusiast';
+  static const int searchDebounceMs = 350;
 }
 
 class AppColors {

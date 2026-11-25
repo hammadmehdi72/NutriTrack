@@ -10,7 +10,7 @@ class PreferenceService extends ChangeNotifier {
   int _dailyCalorieGoal = AppConstants.defaultDailyCalories;
   bool _notificationsEnabled = true;
   String _unitSystem = 'metric';
-  String _userName = 'Hammad Mehdi';
+  String _userName = AppConstants.defaultDisplayName;
   String? _userPhoto;
 
   // Water Tracking
@@ -51,7 +51,7 @@ class PreferenceService extends ChangeNotifier {
     _dailyCalorieGoal = _prefs.getInt(AppConstants.prefKeyCalorieGoal) ?? AppConstants.defaultDailyCalories;
     _notificationsEnabled = _prefs.getBool(AppConstants.prefKeyNotifications) ?? true;
     _unitSystem = _prefs.getString(AppConstants.prefKeyUnitSystem) ?? 'metric';
-    _userName = _prefs.getString(AppConstants.prefKeyUserName) ?? 'Hammad Mehdi';
+    _userName = _prefs.getString(AppConstants.prefKeyUserName) ?? AppConstants.defaultDisplayName;
     _userPhoto = _prefs.getString(AppConstants.prefKeyUserPhoto);
 
     // Water tracking

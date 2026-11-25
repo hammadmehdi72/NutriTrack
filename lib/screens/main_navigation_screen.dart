@@ -20,6 +20,27 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
 
+  /// Shows sync details and lets the user retry a failed sync.
+  void _showSyncStatus(BuildContext context, DatabaseService dbService) {
+    final String message;
+    if (!dbService.isCloudAvailable) {
+      message = 'Offline mode: data is saved on this device only.';
+    } else if (dbService.pendingQueueCount > 0) {
+      message = '${dbService.pendingQueueCount} change(s) waiting to sync.'
+          '${dbService.lastError != null ? ' ${dbService.lastError}' : ''}';
+    } else {
+      message = 'All meals are synced with the cloud.';
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: dbService.isCloudAvailable
+            ? SnackBarAction(label: 'Sync now', onPressed: () => dbService.syncData())
+            : null,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final dbService = Provider.of<DatabaseService>(context);
@@ -45,7 +66,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12.0),
-            child: Chip(
+            child: ActionChip(
+              tooltip: 'Sync status',
+              onPressed: () => _showSyncStatus(context, dbService),
               avatar: Icon(
                 dbService.syncStatus == SyncStatus.synced
                     ? Icons.cloud_done

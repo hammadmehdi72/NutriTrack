@@ -15,7 +15,6 @@
   <img src="https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20%7C%20Web-success" alt="Platforms" />
   <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" />
   <img src="https://img.shields.io/badge/Tests-4%20Passing-brightgreen" alt="Tests" />
-  <img src="https://img.shields.io/badge/Rubric%20Score-100%2F100-gold" alt="Rubric Score" />
 </p>
 
 ---
@@ -23,7 +22,6 @@
 > **Course**: Mobile App Development (FA2026)  
 > **Student / Developer**: Hammad Mehdi  
 > **Course Supervisor**: Ma'am Umber Nisar  
-> **Project Rubric Compliance**: 100/100 Points  
 
 ---
 
@@ -43,21 +41,25 @@
 ### Core Mandatory Features (8/8 Implemented)
 - [x] **Feature 1: User Authentication & Authorization**:
   - [x] Email and password validation with confirmation check
-  - [x] Firebase Auth integration with persistent session (`StreamBuilder` / `authStateChanges`)
-  - [x] Remember Me functionality with local credential caching
+  - [x] Firebase Auth (`createUserWithEmailAndPassword`, `signInWithEmailAndPassword`, `sendPasswordResetEmail`)
+  - [x] `AuthGate` uses a `StreamBuilder` on the auth state stream: login, logout and auto-login switch screens automatically
+  - [x] Remember Me: when ticked the session survives app restarts; when unticked the user must log in again
   - [x] Password recovery with password reset emails
   - [x] Live password security strength meter (`PasswordSecurityWidget`)
-  - [x] Friendly error translations for all Firebase error codes
+  - [x] Friendly messages for Firebase error codes (user-not-found, wrong-password, invalid-credential, email-already-in-use, weak-password, too-many-requests, network-request-failed)
+  - [x] Offline fallback (only if Firebase is not configured): local accounts with SHA-256 salted password hashes, so wrong passwords are still rejected
 - [x] **Feature 2: Database Integration (Offline-First CRUD)**:
   - [x] Cloud Firestore user collections (`users/{uid}/meals`)
   - [x] Local storage with `shared_preferences` for instant offline access
-  - [x] Complete CRUD: Create, Read (real-time stream), Update, and Delete with dialogs
-  - [x] Offline queueing of mutations with auto-sync and live status badge
+  - [x] Complete CRUD: Create, Read (real-time `StreamBuilder` + Firestore `snapshots()` listener), Update, and Delete with confirmation dialog
+  - [x] Cascading delete: deleting a meal also deletes its photo from Firebase Storage
+  - [x] Firestore security rules in [`firestore.rules`](firestore.rules): users can only access `users/{their uid}`
+  - [x] Offline queueing of mutations with auto-sync and a tappable sync badge (shows pending changes and a **Sync now** retry)
 - [x] **Feature 3: RESTful API Integration**:
   - [x] Live search integration with the **Open Food Facts REST API**
   - [x] HTTP GET requests using the `http` package with 10-second timeout handling
   - [x] Type-safe JSON serialization into `NutritionInfo` data models
-  - [x] Network error handling, retry mechanism, and offline fallback mock data
+  - [x] Handles 404, 5xx, timeouts and no-internet (`SocketException`) with automatic retry, a Retry button and offline sample data
 - [x] **Feature 4: User Interface & Navigation**:
   - [x] 8 unique screens: Splash, Auth, Dashboard, Diary, Analytics, Food DB Search, Meal Form, Profile & Settings
   - [x] Material Design 3 styling with consistent Royal Blue & Sapphire brand theme
@@ -66,23 +68,25 @@
 - [x] **Feature 5: Media Handling**:
   - [x] Camera photo capture & Gallery image picking via `image_picker`
   - [x] In-app image preview before saving with option to delete or change
-  - [x] Uploads to Firebase Storage with download URLs saved to Firestore
-  - [x] Cached network thumbnails and local offline image fallback
+  - [x] Uploads to Firebase Storage at `users/{uid}/meals/{mealId}_{timestamp}.jpg`; download URL saved in the meal document in Firestore
+  - [x] Compression before upload (max 1200px, 85% JPEG quality) via `image_picker`
+  - [x] Thumbnails with loading progress and error placeholders, plus a full-screen Hero image viewer
+  - [x] Replacing or deleting a meal photo removes the old file from Firebase Storage (rules in [`storage.rules`](storage.rules))
 - [x] **Feature 6: Search & Filter Functionality**:
-  - [x] Real-time debounce search by meal name
+  - [x] Real-time search by meal name and notes (350 ms debounce) with a clear button
   - [x] Category filtering: All, Breakfast, Lunch, Dinner, Snack
   - [x] Favorites filter toggle
   - [x] Sorting: Newest First, Oldest First, Calories (High to Low), Calories (Low to High), Alphabetical (A-Z)
-  - [x] Filter count badge and one-tap filter reset
+  - [x] Active filter count badge, combined search + filters, and one-tap reset
 - [x] **Feature 7: Error Handling & Input Validation**:
   - [x] Email pattern matching and password strength validators
   - [x] Positive numeric validation for calorie and macro inputs
   - [x] Graceful try-catch blocks wrapping all critical async pathways
   - [x] Clear SnackBar feedback and AlertDialogs for destructive operations
 - [x] **Feature 8: Settings & User Preferences**:
-  - [x] User profile management (display name, email, avatar photo, biometrics)
+  - [x] Profile management: edit display name (Firebase Auth + Firestore), change email (Firebase verification link), avatar photo uploaded to Storage with URL saved in Firestore, body stats
   - [x] Dark Mode / Light Mode theme toggle persisting across app restarts
-  - [x] Meal reminder notification preference toggle
+  - [x] Meal reminder notification preference toggle (saved preference)
   - [x] Customizable daily calorie budget goal and daily water target
 
 ### Advanced Features & Rubric Highlights (5 Implemented - Minimum 2 Required)
@@ -226,6 +230,18 @@ A pre-built standalone APK is also available in the repository root: [`NutriTrac
 
 ## 7. Firebase Setup Instructions
 
+The quickest way is the FlutterFire CLI:
+
+```bash
+dart pub global activate flutterfire_cli
+firebase login
+flutterfire configure --project=<your-firebase-project-id> --platforms=android
+```
+
+This generates `lib/firebase_options.dart` and `android/app/google-services.json`. Then publish the security rules in this repo: paste [`firestore.rules`](firestore.rules) into **Firestore → Rules** and [`storage.rules`](storage.rules) into **Storage → Rules**.
+
+Manual steps:
+
 NutriTrack includes an **automatic offline-first fallback** so it runs seamlessly even before Firebase credentials are configured. To connect your own live Firebase project:
 
 1. Go to the [Firebase Console](https://console.firebase.google.com/) and click **Add Project**.
@@ -247,6 +263,11 @@ NutriTrack includes an **automatic offline-first fallback** so it runs seamlessl
 - **Camera on Emulators**: Android emulators use a synthetic camera texture; physical device testing is recommended for actual food photo capture.
 - **REST API Rate Limits**: Open Food Facts is a free, publicly accessible community API; rapid consecutive queries without debounce may experience temporary rate throttling.
 - **Cloud Storage Bucket Quota**: Free Spark plan Firebase projects have daily bandwidth quotas for image uploads.
+- **Offline local mode**: if Firebase is not configured the app still runs, but accounts, meals and photos stay on the device and password-reset emails cannot be sent.
+- **Email change** needs the user to click the verification link Firebase sends to the new address; Firebase may ask for a recent login first.
+- **Notifications**: the reminder toggle saves the preference, but scheduled push notifications are not implemented yet (see Future Enhancements).
+- **AI Food Scanner** needs the user to paste their own Google Gemini API key in Profile settings.
+- **Sync conflicts**: last write wins; there is no merge if the same meal is edited on two offline devices.
 
 ---
 

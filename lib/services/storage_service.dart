@@ -57,7 +57,10 @@ class StorageService extends ChangeNotifier {
             .child('meals')
             .child('${mealId}_${DateTime.now().millisecondsSinceEpoch}.jpg');
 
-        final uploadTask = await ref.putFile(File(file.path));
+        final uploadTask = await ref.putFile(
+          File(file.path),
+          SettableMetadata(contentType: 'image/jpeg'),
+        );
         final downloadUrl = await uploadTask.ref.getDownloadURL();
         return downloadUrl;
       } else {
@@ -76,12 +79,17 @@ class StorageService extends ChangeNotifier {
   Future<void> deleteImage(String? imageUrl) async {
     if (imageUrl == null || imageUrl.isEmpty) return;
     try {
-      if (_isStorageAvailable && _firebaseStorage != null && imageUrl.startsWith('http')) {
+      // Only images we uploaded to Firebase Storage are deleted. Demo images
+      // (Unsplash URLs) and local gallery files are left untouched.
+      if (_isStorageAvailable &&
+          _firebaseStorage != null &&
+          (imageUrl.contains('firebasestorage.googleapis.com') || imageUrl.startsWith('gs://'))) {
         final ref = _firebaseStorage!.refFromURL(imageUrl);
         await ref.delete();
-      } else if (!kIsWeb && File(imageUrl).existsSync()) {
-        await File(imageUrl).delete();
       }
+    } on FirebaseException catch (e) {
+      // object-not-found means it is already gone, which is fine
+      if (e.code != 'object-not-found') debugPrint('Error deleting image [${e.code}]: ${e.message}');
     } catch (e) {
       debugPrint('Error deleting image: $e');
     }

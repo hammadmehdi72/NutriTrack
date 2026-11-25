@@ -55,7 +55,10 @@ class ApiService extends ChangeNotifier {
       } else if (response.statusCode >= 500) {
         throw const HttpException('Remote server error. Please try again later.');
       } else {
-        throw HttpException('Request failed with status code ');
+        if (response.statusCode == 404) {
+          throw const HttpException('Food database endpoint not found (404).');
+        }
+        throw HttpException('Request failed with status code ${response.statusCode}.');
       }
     } on SocketException {
       if (retryCount > 0) {
@@ -69,7 +72,10 @@ class ApiService extends ChangeNotifier {
       _errorMessage = 'Request timed out. Please check your internet connection.';
       _searchResults = _getMockResults(query);
     } catch (e) {
-      _errorMessage = 'Failed to fetch nutrition data: ';
+      debugPrint('API error: $e');
+      _errorMessage = e is HttpException
+          ? '${e.message} Showing sample offline results.'
+          : 'Failed to fetch nutrition data. Showing sample offline results.';
       _searchResults = _getMockResults(query);
     } finally {
       _isLoading = false;

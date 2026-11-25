@@ -194,6 +194,10 @@ class _MealFormScreenState extends State<MealFormScreen> {
           file: _selectedImageFile!,
         );
         if (uploaded != null && uploaded.startsWith('http')) {
+          // Replacing a photo: remove the old one from Firebase Storage
+          if (_existingImageUrl != null && _existingImageUrl != uploaded) {
+            await storageService.deleteImage(_existingImageUrl);
+          }
           finalImageUrl = uploaded;
         } else {
           finalLocalPath = _selectedImageFile!.path;
@@ -234,7 +238,7 @@ class _MealFormScreenState extends State<MealFormScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error saving meal: '),
+          content: Text('Error saving meal: $e'),
           backgroundColor: Colors.redAccent,
         ),
       );

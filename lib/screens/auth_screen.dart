@@ -6,7 +6,6 @@ import '../utils/validators.dart';
 import '../widgets/brand_logo.dart';
 import '../widgets/password_security_widget.dart';
 import '../widgets/custom_text_field.dart';
-import 'main_navigation_screen.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -117,10 +116,8 @@ class _AuthScreenState extends State<AuthScreen>
         rememberMe: _rememberMe,
       );
       if (!mounted) return;
+      // AuthGate's StreamBuilder switches to the app automatically
       _showToast('Welcome back to NutriTrack! 🎉', AppColors.success);
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
-      );
     } catch (e) {
       if (!mounted) return;
       _showErrorDialog('Login Failed', e.toString().replaceFirst('Exception: ', ''));
@@ -137,10 +134,8 @@ class _AuthScreenState extends State<AuthScreen>
         displayName: _registerNameController.text.trim(),
       );
       if (!mounted) return;
+      // AuthGate's StreamBuilder switches to the app automatically
       _showToast('Account created! Welcome aboard ✨', AppColors.success);
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
-      );
     } catch (e) {
       if (!mounted) return;
       _showErrorDialog('Registration Failed', e.toString().replaceFirst('Exception: ', ''));
@@ -153,8 +148,29 @@ class _AuthScreenState extends State<AuthScreen>
     _loginPasswordController.text = '123456';
     if (!_isLoginTab) _switchTab(true);
     await Future.delayed(const Duration(milliseconds: 400));
-    await _handleLogin();
-    if (mounted) setState(() => _demoLoading = false);
+    if (!mounted) return;
+    final authService = Provider.of<AuthService>(context, listen: false);
+    try {
+      try {
+        await authService.signInWithEmailPassword(
+          email: _loginEmailController.text.trim(),
+          password: _loginPasswordController.text,
+          rememberMe: _rememberMe,
+        );
+      } on AuthFailure {
+        // First run: the demo account doesn't exist yet, so create it
+        await authService.registerWithEmailPassword(
+          email: _loginEmailController.text.trim(),
+          password: _loginPasswordController.text,
+          displayName: 'Demo User',
+        );
+      }
+      if (mounted) _showToast('Signed in with the demo account', AppColors.success);
+    } catch (e) {
+      if (mounted) _showErrorDialog('Demo Login Failed', e.toString());
+    } finally {
+      if (mounted) setState(() => _demoLoading = false);
+    }
   }
 
   void _showToast(String msg, Color color) {
