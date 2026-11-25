@@ -17,6 +17,10 @@ class AppTheme {
         surface: AppColors.surfaceLight,
         onSurface: AppColors.textPrimaryLight,
         error: Color(0xFFEF4444),
+        // Without these Material falls back to black for dividers and the
+        // borders of chips / segmented buttons.
+        outline: Color(0xFFCBD5E1), // Slate-300
+        outlineVariant: AppColors.borderLight, // Slate-200
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.surfaceLight,
@@ -68,6 +72,8 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: const Color(0xFFF1F5F9), // Slate-100
+        // Light placeholder so hints never look like real input
+        hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w400), // Slate-400
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
@@ -123,6 +129,8 @@ class AppTheme {
         surface: AppColors.surfaceDark,
         onSurface: AppColors.textPrimaryDark,
         error: Color(0xFFEF4444),
+        outline: Color(0xFF475569), // Slate-600
+        outlineVariant: AppColors.borderDark, // Slate-700
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.surfaceDark,
@@ -174,6 +182,7 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: const Color(0xFF0F172A),
+        hintStyle: const TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w400), // Slate-500
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,

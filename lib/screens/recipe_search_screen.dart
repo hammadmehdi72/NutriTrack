@@ -7,6 +7,7 @@ import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
 import '../utils/constants.dart';
+import '../widgets/sync_status_chip.dart';
 
 class RecipeSearchScreen extends StatefulWidget {
   const RecipeSearchScreen({super.key});
@@ -142,7 +143,8 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Food Database (API)'),
+        title: const Text('Food Database'),
+        actions: const [SyncStatusChip()],
       ),
       body: Center(
         child: ConstrainedBox(
@@ -159,7 +161,7 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
  textInputAction: TextInputAction.search,
  onSubmitted: (_) => _performSearch(),
  decoration: InputDecoration(
- hintText: 'Search foods (e.g. Oatmeal, Yogurt)...',
+ hintText: 'Search foods, e.g. oatmeal',
  prefixIcon: const Icon(Icons.search),
  suffixIcon: _searchController.text.isNotEmpty
  ? IconButton(

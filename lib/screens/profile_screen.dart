@@ -10,6 +10,7 @@ import '../services/preference_service.dart';
 import '../services/storage_service.dart';
 import '../utils/constants.dart';
 import '../widgets/brand_logo.dart';
+import '../widgets/sync_status_chip.dart';
 import '../utils/validators.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -369,20 +370,13 @@ class ProfileScreen extends StatelessWidget {
       context: context,
       applicationName: AppConstants.appName,
       applicationVersion: AppConstants.appVersion,
-      applicationIcon: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Image.asset(
-          AppConstants.appLogoPath,
-          width: 52,
-          height: 52,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => const Icon(Icons.restaurant_menu, size: 48, color: AppColors.primary),
-        ),
-      ),
+      // Same mark as the launcher icon and the rest of the app
+      applicationIcon: const NutriTrackBrandLogo(size: LogoSize.medium, showText: false),
       children: [
         const SizedBox(height: 12),
         const Text(
-          'NutriTrack is an enterprise-grade nutrition & calorie tracking system built for the Mobile App Development course.',
+          'NutriTrack is a meal and nutrition tracker built with Flutter and Firebase '
+          'for the Mobile App Development course.',
           style: TextStyle(fontSize: 14),
         ),
         const SizedBox(height: 12),
@@ -434,6 +428,7 @@ class ProfileScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profile & Settings'),
+        actions: const [SyncStatusChip()],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -625,84 +620,6 @@ class ProfileScreen extends StatelessWidget {
                     onTap: () => _showGeminiApiKeyDialog(context),
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: AppColors.primary.withValues(alpha: 0.35), width: 1.5),
-              ),
-              color: AppColors.primary.withValues(alpha: 0.06),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const NutriTrackBrandLogo(
-                          size: LogoSize.small,
-                          showText: false,
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Academic Project Submission',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                  color: AppColors.primaryDark,
-                                ),
-                              ),
-                              Text(
-                                AppConstants.courseName,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Divider(height: 20),
-                    const Row(
-                      children: [
-                        Icon(Icons.person_outline, size: 18, color: AppColors.primary),
-                        SizedBox(width: 8),
-                        Text(
-                          'Developer: ',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                        ),
-                        Text(
-                          AppConstants.studentName,
-                          style: TextStyle(fontSize: 13),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    const Row(
-                      children: [
-                        Icon(Icons.supervisor_account_outlined, size: 18, color: AppColors.secondary),
-                        SizedBox(width: 8),
-                        Text(
-                          'Instructor: ',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                        ),
-                        Text(
-                          AppConstants.instructorName,
-                          style: TextStyle(fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
               ),
             ),
             const SizedBox(height: 16),

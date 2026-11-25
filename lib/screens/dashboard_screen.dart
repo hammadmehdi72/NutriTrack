@@ -8,6 +8,8 @@ import '../services/preference_service.dart';
 import '../utils/constants.dart';
 import '../widgets/meal_card.dart';
 import '../widgets/ai_food_scanner_dialog.dart';
+import '../widgets/brand_logo.dart';
+import '../widgets/sync_status_chip.dart';
 import 'meal_form_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
@@ -24,6 +26,7 @@ class DashboardScreen extends StatelessWidget {
 
   String _getGreeting() {
     final hour = DateTime.now().hour;
+    if (hour < 5) return 'Good Evening'; // late night
     if (hour < 12) return 'Good Morning';
     if (hour < 17) return 'Good Afternoon';
     return 'Good Evening';
@@ -99,9 +102,20 @@ class DashboardScreen extends StatelessWidget {
       m.createdAt.day == today.day
     ).toList();
 
+    // Greet by first name, capitalised ("hammad ali" -> "Hammad")
+    final firstWord = userName.trim().split(RegExp(r'\s+')).first;
+    final firstName = firstWord.isEmpty
+        ? userName
+        : firstWord[0].toUpperCase() + firstWord.substring(1);
+
     return Scaffold(
+      appBar: AppBar(
+        title: const NutriTrackBrandLogo(size: LogoSize.small, showText: true),
+        actions: const [SyncStatusChip()],
+      ),
       body: SafeArea(
         child: RefreshIndicator(
+          // Pull down to sync with the cloud
           onRefresh: () => dbService.syncData(),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -112,35 +126,22 @@ class DashboardScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                // Header Greeting
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${_getGreeting()}, $userName! 👋',
-                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            DateFormat('EEEE, MMM d, yyyy').format(today),
-                            style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filledTonal(
-                      icon: const Icon(Icons.refresh),
-                      tooltip: 'Sync Meals',
-                      onPressed: () => dbService.syncData(),
-                    ),
-                  ],
+                // Header greeting: date caption above a first-name greeting
+                Text(
+                  DateFormat('EEEE, MMM d').format(today).toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.1,
+                    color: Colors.grey.shade500,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${_getGreeting()}, $firstName 👋',
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: -0.3),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 16),
 

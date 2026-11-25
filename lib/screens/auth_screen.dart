@@ -406,27 +406,27 @@ class _AuthScreenState extends State<AuthScreen>
                                   : _buildRegisterForm(authService, key: const ValueKey('r')),
                             ),
 
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 12),
 
-                            // Divider
-                            Row(children: [
-                              const Expanded(child: Divider()),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                child: Text(
-                                  'or use demo',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey.shade400,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                            // Subtle demo-account link (kept small so the real
+                            // sign-in form stays the focus of the screen)
+                            Center(
+                              child: TextButton.icon(
+                                onPressed: _demoLoading ? null : _handleDemoLogin,
+                                icon: _demoLoading
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      )
+                                    : const Icon(Icons.play_circle_outline_rounded, size: 18),
+                                label: const Text('Try the demo account'),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.textSecondaryLight,
+                                  textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                                 ),
                               ),
-                              const Expanded(child: Divider()),
-                            ]),
-
-                            const SizedBox(height: 16),
-                            _buildDemoCard(),
+                            ),
                             const SizedBox(height: 8),
                           ],
                         ),
@@ -492,33 +492,6 @@ class _AuthScreenState extends State<AuthScreen>
             color: Color(0xFF93C5FD),
             fontWeight: FontWeight.w500,
             letterSpacing: 0.3,
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Academic pill
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.2), width: 1),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.school_rounded, size: 13, color: Color(0xFFBFDBFE)),
-              const SizedBox(width: 6),
-              Text(
-                '${AppConstants.courseName}  •  ${AppConstants.studentName}',
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  color: Color(0xFFBFDBFE),
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.2,
-                ),
-              ),
-            ],
           ),
         ),
       ],
@@ -595,7 +568,7 @@ class _AuthScreenState extends State<AuthScreen>
           CustomTextField(
             controller: _loginEmailController,
             label: 'Email',
-            hint: 'your.email@example.com',
+            hint: 'Enter your email',
             prefixIcon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
             validator: AppValidators.validateEmail,
@@ -604,7 +577,7 @@ class _AuthScreenState extends State<AuthScreen>
           CustomTextField(
             controller: _loginPasswordController,
             label: 'Password',
-            hint: '••••••••',
+            hint: 'Enter your password',
             prefixIcon: Icons.lock_outline_rounded,
             obscureText: _obscurePassword,
             validator: AppValidators.validatePassword,
@@ -689,7 +662,7 @@ class _AuthScreenState extends State<AuthScreen>
           CustomTextField(
             controller: _registerNameController,
             label: 'Full Name',
-            hint: 'John Doe',
+            hint: 'Your full name',
             prefixIcon: Icons.person_outline_rounded,
             validator: (v) => AppValidators.validateRequired(v, 'Name'),
           ),
@@ -697,7 +670,7 @@ class _AuthScreenState extends State<AuthScreen>
           CustomTextField(
             controller: _registerEmailController,
             label: 'Email',
-            hint: 'your.email@example.com',
+            hint: 'Enter your email',
             prefixIcon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
             validator: AppValidators.validateEmail,
@@ -706,7 +679,7 @@ class _AuthScreenState extends State<AuthScreen>
           CustomTextField(
             controller: _registerPasswordController,
             label: 'Password',
-            hint: 'Min 6 chars, uppercase & number',
+            hint: 'At least 6 characters',
             prefixIcon: Icons.lock_outline_rounded,
             obscureText: _obscurePassword,
             validator: AppValidators.validatePassword,
@@ -723,7 +696,7 @@ class _AuthScreenState extends State<AuthScreen>
           CustomTextField(
             controller: _registerConfirmPasswordController,
             label: 'Confirm Password',
-            hint: 'Re-enter your password',
+            hint: 'Re-enter password',
             prefixIcon: Icons.lock_reset_rounded,
             obscureText: _obscureConfirmPassword,
             validator: (v) => AppValidators.validateConfirmPassword(v, _registerPasswordController.text),
@@ -816,111 +789,4 @@ class _AuthScreenState extends State<AuthScreen>
     );
   }
 
-  // ── Demo Card ────────────────────────────────────────────────────────────────
-
-  Widget _buildDemoCard() {
-    return GestureDetector(
-      onTap: _demoLoading ? null : _handleDemoLogin,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF0A0F2C), Color(0xFF1A2F7A)],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-          ),
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF1D4ED8).withValues(alpha: 0.3),
-              blurRadius: 20,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        child: Row(
-          children: [
-            // Avatar
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.2), width: 1),
-              ),
-              child: const Icon(Icons.person_rounded, color: Colors.white, size: 24),
-            ),
-            const SizedBox(width: 14),
-
-            // Text
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    const Text(
-                      '1-Tap Demo Login',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF3B82F6).withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFF93C5FD).withValues(alpha: 0.4), width: 1),
-                      ),
-                      child: const Text(
-                        'DEMO',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFFBFDBFE),
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ),
-                  ]),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${AppConstants.studentName}  •  ${AppConstants.courseName}',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: Color(0xFF93C5FD),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Arrow / loader
-            if (_demoLoading)
-              const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                ),
-              )
-            else
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
 }
