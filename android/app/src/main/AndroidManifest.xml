@@ -4,7 +4,7 @@
     <!-- Lets the app detect when the connection comes back and auto-sync -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <application
-        android:label="nutritrack"
+        android:label="NutriTrack"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

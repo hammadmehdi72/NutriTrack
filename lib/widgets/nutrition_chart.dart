@@ -43,46 +43,38 @@ class MacronutrientPieChart extends StatelessWidget {
                       children: [
                         Expanded(
                           flex: 3,
-                          child: PieChart(
-                            PieChartData(
-                              sectionsSpace: 3,
-                              centerSpaceRadius: 38,
-                              sections: [
-                                PieChartSectionData(
-                                  value: protein,
-                                  title: '${((protein / total) * 100).round()}%',
-                                  color: AppColors.proteinColor,
-                                  radius: 28,
-                                  titleStyle: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              PieChart(
+                                PieChartData(
+                                  sectionsSpace: 3,
+                                  centerSpaceRadius: 38,
+                                  sections: [
+                                    for (final (value, color) in [
+                                      (protein, AppColors.proteinColor),
+                                      (carbs, AppColors.carbsColor),
+                                      (fat, AppColors.fatColor),
+                                    ])
+                                      if (value > 0) _section(value, total, color),
+                                  ],
                                 ),
-                                PieChartSectionData(
-                                  value: carbs,
-                                  title: '${((carbs / total) * 100).round()}%',
-                                  color: AppColors.carbsColor,
-                                  radius: 28,
-                                  titleStyle: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
+                              ),
+                              // Total grams in the middle of the donut
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '${total.round()}g',
+                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                                   ),
-                                ),
-                                PieChartSectionData(
-                                  value: fat,
-                                  title: '${((fat / total) * 100).round()}%',
-                                  color: AppColors.fatColor,
-                                  radius: 28,
-                                  titleStyle: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
+                                  Text(
+                                    'total',
+                                    style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
                                   ),
-                                ),
-                              ],
-                            ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                         Expanded(
@@ -127,6 +119,21 @@ class MacronutrientPieChart extends StatelessWidget {
       ],
     );
   }
+
+  /// One donut slice. Labels are hidden on slices too thin to fit them, and on
+  /// a single full ring (the centre total already says it all).
+  PieChartSectionData _section(double value, double total, Color color) {
+    final share = value / total;
+    final showLabel = share >= 0.1 && share < 0.999;
+    return PieChartSectionData(
+      value: value,
+      color: color,
+      radius: 30,
+      title: showLabel ? '${(share * 100).round()}%' : '',
+      titleStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+    );
+  }
+
 }
 
 class WeeklyCalorieBarChart extends StatelessWidget {

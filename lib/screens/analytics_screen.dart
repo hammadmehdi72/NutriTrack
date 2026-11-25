@@ -4,6 +4,7 @@ import '../services/database_service.dart';
 import '../services/preference_service.dart';
 import '../utils/constants.dart';
 import '../widgets/nutrition_chart.dart';
+import '../widgets/sync_status_chip.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -30,6 +31,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final adherence = calorieGoal > 0 ? ((avgCalories / calorieGoal) * 100).round() : 100;
 
     return Scaffold(
+      appBar: AppBar(
+        title: const Text('Analytics'),
+        actions: const [SyncStatusChip()],
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
@@ -39,23 +44,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Page Header
+                  // Subtitle + timeframe toggle (the title lives in the AppBar)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Analytics & Insights',
-                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: -0.5),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Track trends, macronutrients & daily pacing',
-                            style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-                          ),
-                        ],
+                      Expanded(
+                        child: Text(
+                          'Trends, macros & daily pacing',
+                          style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                        ),
                       ),
                       SegmentedButton<String>(
                         showSelectedIcon: false,

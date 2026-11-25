@@ -6,6 +6,7 @@ import '../services/database_service.dart';
 import '../utils/constants.dart';
 import '../widgets/meal_card.dart';
 import '../widgets/search_filter_bar.dart';
+import '../widgets/sync_status_chip.dart';
 import 'meal_form_screen.dart';
 
 class MealListScreen extends StatefulWidget {
@@ -136,18 +137,7 @@ class _MealListScreenState extends State<MealListScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Meal Diary'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add_circle_outline),
-            tooltip: 'Add Meal',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const MealFormScreen()),
-              );
-            },
-          ),
-        ],
+        actions: const [SyncStatusChip()],
       ),
       body: Center(
         child: ConstrainedBox(
