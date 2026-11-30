@@ -72,7 +72,8 @@
 - [x] **Feature 5: Media Handling**:
   - [x] Camera photo capture & Gallery image picking via `image_picker`
   - [x] In-app image preview before saving with option to delete or change
-  - [x] Uploads to Firebase Storage at `users/{uid}/meals/{mealId}_{timestamp}.jpg`; download URL saved in the meal document in Firestore (needs Storage enabled on the Firebase project, see Known Issues)
+  - [x] Uploads to Firebase Storage at `users/{uid}/meals/{mealId}_{timestamp}.jpg`; download URL saved in the meal document in Firestore
+  - [x] Fallback when Storage is unavailable: a compressed JPEG (480 px, ~30-60 KB; 256 px for avatars) is stored in the Firestore document as a `data:` URL, so photos still sync to the cloud (see Known Issues)
   - [x] Compression before upload (max 1200px, 85% JPEG quality) via `image_picker`
   - [x] Thumbnails with loading progress and error placeholders, plus a full-screen Hero image viewer
   - [x] Replacing or deleting a meal photo removes the old file from Firebase Storage (rules in [`storage.rules`](storage.rules))
@@ -181,12 +182,13 @@ The release APK is also built automatically by GitHub Actions ([`.github/workflo
 | `uuid` | ^4.6.0 | Unique entity ID generation |
 | `connectivity_plus` | ^7.3.2 | Detects when the device goes offline / back online to auto-sync |
 | `crypto` | ^3.0.7 | SHA-256 password hashing for the offline fallback accounts |
+| `image` | ^4.13.1 | Compresses photos for the Firestore fallback |
 | `flutter_launcher_icons` (dev) | ^0.14.4 | Generates the Android/iOS launcher icons |
 | `flutter_native_splash` (dev) | ^2.4.8 | Generates the native launch screen |
 
 ---
 
-## 6. Screenshots (10 screenshots, captured on an Android emulator)
+## 6. Screenshots (12 screenshots, captured on an Android emulator)
 
 <table align="center">
   <tr>
@@ -244,6 +246,16 @@ The release APK is also built automatically by GitHub Actions ([`.github/workflo
       <b>10. Dark Mode</b><br />
       <i>Full dark theme</i>
     </td>
+    <td align="center" width="25%">
+      <img src="assets/screenshots/08_photo_viewer.png" alt="Photo Viewer" /><br />
+      <b>11. Photo Viewer</b><br />
+      <i>Full-screen meal photo</i>
+    </td>
+    <td align="center" width="25%">
+      <img src="assets/screenshots/09_meal_photo_form.png" alt="Meal with Photo" /><br />
+      <b>12. Meal with Photo</b><br />
+      <i>Edit form showing the photo</i>
+    </td>
   </tr>
 </table>
 
@@ -278,7 +290,7 @@ If Firebase is not configured at all, the app still runs in an offline local mod
 
 - **Camera on Emulators**: Android emulators use a synthetic camera texture; physical device testing is recommended for actual food photo capture.
 - **REST API Rate Limits**: Open Food Facts is a free, publicly accessible community API; rapid consecutive queries without debounce may experience temporary rate throttling.
-- **Firebase Storage not enabled yet**: Storage needs the Blaze plan on new Firebase projects and has not been set up on `nutritrack-261039023`. Until it is, meal and profile photos are kept on the device (the app falls back to the local file path) instead of being uploaded.
+- **Firebase Storage not enabled yet**: Storage needs the Blaze plan on new Firebase projects and has not been set up on `nutritrack-261039023`. Until it is, the app stores a compressed copy of each photo inside its Firestore document instead (tested and working). As soon as Storage is enabled the app uploads there first, with no code change.
 - **Offline local mode**: if Firebase is not configured the app still runs, but accounts, meals and photos stay on the device and password-reset emails cannot be sent.
 - **Email change** needs the user to click the verification link Firebase sends to the new address; Firebase may ask for a recent login first.
 - **Notifications**: the reminder toggle saves the preference, but scheduled push notifications are not implemented yet (see Future Enhancements).

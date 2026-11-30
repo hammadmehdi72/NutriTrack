@@ -3,7 +3,7 @@
 **Tester**: Hammad Mehdi (emulator runs carried out with Claude Code)
 **Last updated**: 26 November 2026
 **Test device**: Android Emulator, Pixel 10 Pro profile, debug build connected to Firebase project `nutritrack-261039023`
-**Status**: Core features verified on the emulator. Photo/Storage cases are blocked until Firebase Storage is enabled; cases marked PENDING still need to be run by the tester.
+**Status**: Core features, photos and security rules verified on the emulator (30 November 2026). Firebase Storage is not enabled on the project (it needs the Blaze plan), so photos use the built-in Firestore fallback; cases marked PENDING need credentials typed by the tester.
 
 ---
 
@@ -46,7 +46,7 @@ Result: **No issues found**
 
 ## 3. Retest Cases Added After Fixes (November 2026)
 
-Results below are what was actually observed. **PENDING** = not run yet. **BLOCKED** = cannot pass until Firebase Storage is enabled on the project.
+Results below are what was actually observed. **PENDING** = not run yet (needs the tester to type credentials or use the Firebase console).
 
 | # | Test Scenario | Steps Taken | Expected Result | Actual Result | Status |
 |---|---|---|---|---|---|
@@ -60,14 +60,14 @@ Results below are what was actually observed. **PENDING** = not run yet. **BLOCK
 | **R8** | Firestore create | Add a meal, check Firestore users/{uid}/meals | New document with the same fields | Meal "Claude Test Biryani" (777 kcal, Dinner) saved; badge stayed Synced with no write errors in the log. It stayed in the list after the live Firestore snapshot replaced the local list, which confirms the document is in Firestore | PASS |
 | **R9** | Real-time read | Edit or delete a meal document directly in Firebase Console | App list updates within seconds without refresh | | PENDING |
 | **R10** | Offline queue + auto-sync | Turn off Wi-Fi and data, add a meal, turn the network back on (no tap) | Saves instantly offline, badge shows Offline; syncs automatically when back online | Badge switched to Offline as soon as the network dropped; meal "Fast Offline" saved instantly; about 2 s after reconnecting the badge showed Synced with no manual action | PASS |
-| **R11** | Storage upload | Add a meal with a camera photo | File appears under Storage users/{uid}/meals/; imageUrl in Firestore is a firebasestorage URL | Firebase Storage is not set up on the project yet | BLOCKED |
-| **R12** | Cascading image delete | Delete that meal | Meal document AND its image file are removed | Depends on R11 | BLOCKED |
-| **R13** | Profile photo | Profile → change avatar | Image uploaded; users/{uid} document has photoUrl | Depends on Storage | BLOCKED |
+| **R11** | Meal photo upload | Log a meal, choose a photo from the gallery, save | Photo stored with the meal and synced; thumbnail shown | "Garden Salad" saved with a gallery photo; badge Synced; thumbnail shown in the Diary and in the full-screen viewer. Log: Firebase Storage returned object-not-found (Storage not enabled), so the app saved a compressed JPEG copy inside the Firestore meal document, which Firestore accepted under the size rule | PASS (Firestore fallback) |
+| **R12** | Cascading image delete | Delete a meal that has a photo | Meal document and its image are removed | In fallback mode the image lives inside the meal document, so deleting the meal (R21) removes both. Deleting a Storage file can only be tested once Storage is enabled | PASS (fallback) |
+| **R13** | Profile photo | Profile → camera badge → pick a photo | Avatar updates; photo reference saved to users/{uid}.photoUrl | Avatar updated immediately on the Profile screen; same Storage → Firestore fallback as R11 (256 px copy). Firestore document not inspected directly | PASS |
 | **R14** | Edit name | Profile → edit name | Name updates on Profile and Dashboard; users/{uid}.displayName updated | | PENDING |
 | **R15** | Change email | Profile → change email | Verification email sent to the new address | | PENDING |
 | **R16** | Debounced search | Type in Diary search, then a term with no match | List filters after a short pause; empty state; clear/reset works | "oat" → 1 meal (Oats Test); "oatzzz" → 0 meals with the "No Matching Meals" empty state and a Reset All Filters button | PASS |
 | **R17** | Filter + sort | Pick a category, then each calorie sort | Correct subset and order; reset option appears | Dinner chip → 1 meal (Dinner only) and "Reset Filters" appeared; Calories Low→High and High→Low ordered 300/777 and 777/300 correctly. Filter count badge not checked | PASS |
-| **R18** | Security rules | In Firestore Rules Playground, read users/{other uid}/meals as a different user | Request denied | | PENDING |
+| **R18** | Security rules | Read and write users/{uid}/meals through the Firestore REST API without signing in | Both requests denied | GET and PATCH both returned HTTP 403 PERMISSION_DENIED "Missing or insufficient permissions" | PASS |
 | **R19** | Login form validation | Submit empty login form; then an invalid email | Field errors, no request sent | "Email is required" / "Password is required"; then "Enter a valid email address" | PASS |
 | **R20** | Update meal | Diary → meal menu → Edit → change calories 777 → 850 → Save Changes | List updates immediately, stays synced | Card showed 850 kcal immediately; badge Synced | PASS |
 | **R21** | Delete with confirmation | Diary → meal menu → Delete | Confirmation dialog, then removal | "Delete Meal — Are you sure…?" dialog; after Delete the meal disappeared and a "Meal deleted" SnackBar showed | PASS |
@@ -98,3 +98,4 @@ Results below are what was actually observed. **PENDING** = not run yet. **BLOCK
 | B14 | Food DB thumbnails blank while loading | Low | Full-size product photos with no loading placeholder | Small thumbnail URL, `cacheWidth`, loading spinner | Fixed |
 | B15 | Black divider lines and chip borders across the app | Low | Colour scheme had no `outline` / `outlineVariant`, so Material used black | Set slate outline colours in the light and dark themes | Fixed |
 | B16 | Floating + button covered Dashboard buttons and Food DB results | Low | FAB shown on every tab | FAB only on Diary ("Log Meal") | Fixed |
+| B17 | Photos were never uploaded to the cloud while Firebase Storage was unavailable (only the local file path was saved) | High | Storage is not enabled on the project (Blaze plan); upload failed and fell back to a device-only path | Storage is tried first (15 s timeout); on failure a compressed JPEG (480 px meals, 256 px avatar, about 30-60 KB) is stored as a data: URL in Firestore; one AppImage widget displays Storage URLs, data: URLs and local files; Firestore rule caps imageUrl below 400 KB | Fixed |

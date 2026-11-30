@@ -1,10 +1,9 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/meal_item.dart';
 import '../utils/constants.dart';
+import 'app_image.dart';
 
 class MealCard extends StatelessWidget {
   final MealItem meal;
@@ -251,30 +250,10 @@ class MealCard extends StatelessWidget {
     );
   }
 
+  /// Storage URL, inline data: URL, or local file — AppImage handles all three.
   Widget _buildImageThumbnail() {
-    if (meal.imageUrl != null && meal.imageUrl!.isNotEmpty && meal.imageUrl!.startsWith('http')) {
-      return Image.network(
-        meal.imageUrl!,
-        fit: BoxFit.cover,
-        errorBuilder: (ctx, err, stack) => _buildPlaceholder(),
-        loadingBuilder: (ctx, child, progress) {
-          if (progress == null) return child;
-          return Container(
-            color: Colors.grey.shade200,
-            child: const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
-          );
-        },
-      );
-    }
-
-    if (!kIsWeb && meal.localImagePath != null && meal.localImagePath!.isNotEmpty) {
-      final file = File(meal.localImagePath!);
-      if (file.existsSync()) {
-        return Image.file(file, fit: BoxFit.cover);
-      }
-    }
-
-    return _buildPlaceholder();
+    final src = (meal.imageUrl != null && meal.imageUrl!.isNotEmpty) ? meal.imageUrl : meal.localImagePath;
+    return AppImage(src, placeholder: _buildPlaceholder());
   }
 
   Widget _buildPlaceholder() {

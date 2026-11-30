@@ -11,6 +11,7 @@ import '../services/storage_service.dart';
 import '../utils/constants.dart';
 import '../utils/validators.dart';
 import '../widgets/ai_food_scanner_dialog.dart';
+import '../widgets/app_image.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
 
@@ -234,12 +235,14 @@ class _MealFormScreenState extends State<MealFormScreen> {
           mealId: mealId,
           file: _selectedImageFile!,
         );
-        if (uploaded != null && uploaded.startsWith('http')) {
+        // A Storage URL or an inline data: URL both sync through Firestore
+        if (uploaded != null && (uploaded.startsWith('http') || isDataUrl(uploaded))) {
           // Replacing a photo: remove the old one from Firebase Storage
           if (_existingImageUrl != null && _existingImageUrl != uploaded) {
             await storageService.deleteImage(_existingImageUrl);
           }
           finalImageUrl = uploaded;
+          finalLocalPath = null;
         } else {
           finalLocalPath = _selectedImageFile!.path;
         }
@@ -531,7 +534,7 @@ class _MealFormScreenState extends State<MealFormScreen> {
     if (_existingImageUrl != null && _existingImageUrl!.isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(16),
-        child: Image.network(_existingImageUrl!, fit: BoxFit.cover, width: double.infinity),
+        child: AppImage(_existingImageUrl, width: double.infinity),
       );
     }
 

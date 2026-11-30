@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -40,39 +42,58 @@ class StorageService extends ChangeNotifier {
     }
   }
 
+  /// Uploads a photo and returns the reference to save with the meal/profile:
+  ///  1. Firebase Storage download URL (normal path).
+  ///  2. If Storage is unavailable (not enabled on the project, or offline),
+  ///     a compressed JPEG as a `data:` URL. It is small enough (about
+  ///     30-60 KB) to live inside the Firestore document, so the photo still
+  ///     syncs to the cloud and other devices.
+  ///  3. The local file path, only if the image could not be encoded.
+  /// [maxSide] is the longest edge of the fallback copy (480 for meals,
+  /// 256 for avatars).
   Future<String?> uploadMealImage({
     required String userId,
     required String mealId,
     required XFile file,
+    int maxSide = 480,
   }) async {
     _isUploading = true;
     notifyListeners();
 
     try {
       if (_isStorageAvailable && _firebaseStorage != null && !kIsWeb) {
-        final ref = _firebaseStorage!
-            .ref()
-            .child('users')
-            .child(userId)
-            .child('meals')
-            .child('${mealId}_${DateTime.now().millisecondsSinceEpoch}.jpg');
-
-        final uploadTask = await ref.putFile(
-          File(file.path),
-          SettableMetadata(contentType: 'image/jpeg'),
-        );
-        final downloadUrl = await uploadTask.ref.getDownloadURL();
-        return downloadUrl;
-      } else {
-        // Local path fallback
-        return file.path;
+        try {
+          final ref = _firebaseStorage!
+              .ref()
+              .child('users')
+              .child(userId)
+              .child('meals')
+              .child('${mealId}_${DateTime.now().millisecondsSinceEpoch}.jpg');
+          final uploadTask = await ref
+              .putFile(File(file.path), SettableMetadata(contentType: 'image/jpeg'))
+              .timeout(const Duration(seconds: 15));
+          return await uploadTask.ref.getDownloadURL();
+        } catch (e) {
+          debugPrint('Firebase Storage upload failed ($e). Saving a compressed copy in Firestore instead.');
+        }
       }
-    } catch (e) {
-      debugPrint('Storage upload error: $e. Using local path.');
-      return file.path;
+      return await encodeDataUrl(file, maxSide: maxSide) ?? file.path;
     } finally {
       _isUploading = false;
       notifyListeners();
+    }
+  }
+
+  /// Compresses an image to a small JPEG `data:` URL (runs off the UI thread).
+  Future<String?> encodeDataUrl(XFile file, {int maxSide = 480}) async {
+    try {
+      final bytes = await file.readAsBytes();
+      final jpg = await compute(_compressJpeg, _CompressJob(bytes, maxSide));
+      if (jpg == null) return null;
+      return 'data:image/jpeg;base64,${base64Encode(jpg)}';
+    } catch (e) {
+      debugPrint('Could not compress image: $e');
+      return null;
     }
   }
 
@@ -94,4 +115,23 @@ class StorageService extends ChangeNotifier {
       debugPrint('Error deleting image: $e');
     }
   }
+}
+
+/// Arguments for [_compressJpeg] (passed to a background isolate).
+class _CompressJob {
+  final Uint8List bytes;
+  final int maxSide;
+  const _CompressJob(this.bytes, this.maxSide);
+}
+
+/// Decodes, shrinks so the longest edge is at most [maxSide], and re-encodes
+/// as JPEG quality 70. Top-level so it can run in `compute`.
+Uint8List? _compressJpeg(_CompressJob job) {
+  final decoded = img.decodeImage(job.bytes);
+  if (decoded == null) return null;
+  final oriented = img.bakeOrientation(decoded);
+  final resized = oriented.width >= oriented.height
+      ? img.copyResize(oriented, width: oriented.width > job.maxSide ? job.maxSide : oriented.width)
+      : img.copyResize(oriented, height: oriented.height > job.maxSide ? job.maxSide : oriented.height);
+  return Uint8List.fromList(img.encodeJpg(resized, quality: 70));
 }
