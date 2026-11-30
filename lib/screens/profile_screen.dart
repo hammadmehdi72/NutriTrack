@@ -1,5 +1,3 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +7,7 @@ import '../services/database_service.dart';
 import '../services/preference_service.dart';
 import '../services/storage_service.dart';
 import '../utils/constants.dart';
+import '../widgets/app_image.dart';
 import '../widgets/brand_logo.dart';
 import '../widgets/sync_status_chip.dart';
 import '../utils/validators.dart';
@@ -27,11 +26,12 @@ class ProfileScreen extends StatelessWidget {
         userId: authService.currentUserId ?? 'user',
         mealId: 'avatar',
         file: picked,
+        maxSide: 256,
       );
       await prefService.updateUserProfile(photo: uploadedUrl ?? picked.path);
       if (!context.mounted) return;
-      // Store the download URL in Firestore at users/{uid}
-      if (uploadedUrl != null && uploadedUrl.startsWith('http')) {
+      // Store the photo reference (Storage URL or compressed data: URL) in Firestore at users/{uid}
+      if (uploadedUrl != null && (uploadedUrl.startsWith('http') || isDataUrl(uploadedUrl))) {
         await Provider.of<DatabaseService>(context, listen: false)
             .saveUserProfile({'photoUrl': uploadedUrl});
       }
@@ -447,12 +447,8 @@ class ProfileScreen extends StatelessWidget {
                         CircleAvatar(
                           radius: 36,
                           backgroundColor: AppColors.primary.withValues(alpha: 0.15),
-                          backgroundImage: prefService.userPhoto != null && prefService.userPhoto!.startsWith('http')
-                              ? NetworkImage(prefService.userPhoto!)
-                              : (prefService.userPhoto != null && !kIsWeb && File(prefService.userPhoto!).existsSync()
-                                  ? FileImage(File(prefService.userPhoto!))
-                                  : null) as ImageProvider?,
-                          child: prefService.userPhoto == null
+                          backgroundImage: imageProviderFor(prefService.userPhoto),
+                          child: imageProviderFor(prefService.userPhoto) == null
                               ? const Icon(Icons.person, size: 36, color: AppColors.primary)
                               : null,
                         ),

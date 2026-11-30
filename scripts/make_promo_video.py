@@ -359,7 +359,33 @@ def flow_analytics(R, t):
     return scr_cascade(R.shot("02_analytics"), (t - 0.9) / 1.6, 0.16)
 
 
-FLOWS = {"auth": flow_auth, "dashboard": flow_dashboard, "add": flow_add,
+def scr_fade(a, b, p):
+    return Image.blend(a, b, ease_in_out(clamp(p)))
+
+
+def flow_photo(R, t):
+    """Diary -> tap the photo thumbnail -> full-screen viewer -> back ->
+    open the meal -> edit form showing the photo."""
+    diary, viewer, form = R.shot("03_diary"), R.shot("08_photo_viewer"), R.shot("09_meal_photo_form")
+    if t < 1.8:
+        s = diary
+    elif t < 4.2:
+        s = scr_fade(diary, viewer, (t - 1.8) / 0.35)
+    elif t < 5.6:
+        s = scr_fade(viewer, diary, (t - 4.2) / 0.35)
+    else:
+        s = scr_push_up(diary, form, (t - 5.6) / 0.55)
+    s = draw_tap(s, 0.153, 0.33, t, 1.6)
+    return draw_tap(s, 0.5, 0.33, t, 5.4)
+
+
+def flow_profile(R, t):
+    s = R.shot("05_profile")
+    s = draw_tap(s, 0.225, 0.218, t, 1.6)
+    return draw_tap(s, 0.82, 0.538, t, 3.4)  # dark mode switch
+
+
+FLOWS = {"photo": flow_photo, "profile": flow_profile, "auth": flow_auth, "dashboard": flow_dashboard, "add": flow_add,
          "diary": flow_diary, "food": flow_food, "analytics": flow_analytics}
 
 
@@ -474,6 +500,85 @@ SCENES = [
 ]
 
 
+# The 2-5 minute walkthrough (python scripts/make_promo_video.py --demo).
+DEMO_SCENES = [
+    dict(id="intro", lead=0.9, tail=1.6,
+         vo="What if tracking your nutrition felt as easy as eating well?"),
+    dict(id="logo", lead=0.7, tail=1.0,
+         vo="This is NutriTrack, a smart meal and nutrition tracker built with Flutter and Firebase. "
+            "I am Hammad Mehdi, and in the next few minutes I will walk through every feature of the app."),
+    dict(id="feature", shot="01_auth_screen", flow="auth", eyebrow="FEATURE 1 · AUTHENTICATION",
+         title=["Firebase sign in", "with a real session"],
+         chips=[("🔐", "Register, login, logout"), ("✉️", "Password reset email"), ("🔁", "Auto-login with StreamBuilder")],
+         lead=0.6, tail=1.0,
+         vo="Accounts use Firebase Authentication. Users register with their name, email and password, with validation "
+            "and a password strength meter. Wrong passwords and unknown emails get clear messages, a forgotten password "
+            "sends a reset email, and a stream builder on the sign in state keeps you logged in until you log out."),
+    dict(id="feature", shot="02_dashboard", flow="dashboard", eyebrow="HOME DASHBOARD",
+         title=["Your day", "at a glance"],
+         chips=[("🔥", "Daily calorie budget"), ("💪", "Protein, carbs and fats"), ("💧", "Water tracker")],
+         lead=0.6, tail=1.0,
+         vo="The dashboard shows today's calorie budget, protein, carbs and fats against your goals, and a water tracker. "
+            "Scrolling down groups today's meals into breakfast, lunch, dinner and snacks."),
+    dict(id="feature", shot="06_meal_form", flow="add", eyebrow="FEATURE 2 · CREATE",
+         title=["Add a meal", "in seconds"],
+         chips=[("✅", "Validated form"), ("🍽️", "Category and macros"), ("⚡", "Saved instantly")],
+         lead=0.6, tail=1.0,
+         vo="Adding a meal opens a validated form, with a name, category, calories and optional macros. "
+            "It is saved on the phone instantly, then written to Cloud Firestore in the background."),
+    dict(id="feature", shot="09_meal_photo_form", flow="photo", eyebrow="FEATURE 5 · MEDIA",
+         title=["Snap it, see it,", "sync it"],
+         chips=[("📸", "Camera or gallery"), ("🗜️", "Compressed before upload"), ("🖼️", "Full-screen viewer")],
+         lead=0.6, tail=1.0,
+         vo="Meals can have a photo from the camera or the gallery. It is compressed before upload, shown as a thumbnail "
+            "in the diary, and opens in a full screen viewer. Photos go to Firebase Storage, and if Storage is not "
+            "available, a small compressed copy is kept in Firestore, so it still syncs."),
+    dict(id="feature", shot="03_diary", flow="diary", eyebrow="FEATURES 2 & 6 · READ, SEARCH, FILTER",
+         title=["A live diary", "you can search"],
+         chips=[("🔎", "Search as you type"), ("🏷️", "Category and favourites"), ("↕️", "Five sort options")],
+         lead=0.6, tail=1.0,
+         vo="The diary is a real time list built with a stream builder. Search filters as you type, chips filter by "
+            "category and favourites, and five sort options order the results. Editing and deleting both ask before "
+            "they change anything."),
+    dict(id="feature", shot="04_food_search", flow="food", eyebrow="FEATURE 3 · REST API",
+         title=["Live food data", "from Open Food Facts"],
+         chips=[("🌍", "HTTP GET with timeout"), ("🧩", "Typed JSON models"), ("🛟", "Errors handled, no crashes")],
+         lead=0.6, tail=1.0,
+         vo="The food database calls the Open Food Facts REST API. The app shows a loading state, parses the JSON into "
+            "typed models, and handles timeouts, server errors and no internet without crashing. Any result can be "
+            "added to the diary in one tap."),
+    dict(id="offline", lead=0.6, tail=1.2,
+         vo="NutriTrack is offline first. Every change is saved on the phone and queued, and a connectivity listener "
+            "syncs the queue to Firestore the moment the network comes back. Security rules make sure each user can "
+            "only read and write their own data."),
+    dict(id="feature", shot="02_analytics", flow="analytics", eyebrow="ADVANCED · DATA VISUALISATION",
+         title=["Charts that", "keep you going"],
+         chips=[("🍩", "Macro donut"), ("📈", "Weekly calories"), ("📤", "Share daily report")],
+         lead=0.6, tail=1.0,
+         vo="For the advanced features, the analytics screen uses the F L chart package for summary cards, a macro donut "
+            "and a weekly calorie chart. And with share plus, you can share any meal or your daily report."),
+    dict(id="feature", shot="05_profile", flow="profile", eyebrow="FEATURE 8 · PROFILE & SETTINGS",
+         title=["Your profile,", "your preferences"],
+         chips=[("🖼️", "Profile picture"), ("✏️", "Edit name and email"), ("⚙️", "Saved settings")],
+         lead=0.6, tail=1.0,
+         vo="In profile and settings, you can edit your name and email, set a profile picture, and record body stats "
+            "for your calorie target. Settings like dark mode, meal reminders and the daily goal are saved with "
+            "shared preferences and survive restarts."),
+    dict(id="dark", lead=0.6, tail=1.8,
+         vo="Here is dark mode. The whole app switches instantly."),
+    dict(id="tech", lead=0.6, tail=1.0,
+         vo="Under the hood: Flutter with Provider for state, Firebase Authentication and Cloud Firestore, "
+            "the Open Food Facts API, F L chart, and an offline first sync engine."),
+    dict(id="stats", lead=0.6, tail=1.4,
+         vo="The project passes all unit tests and static analysis, the security rules block anyone who is not signed in, "
+            "and every bug found during device testing is logged in the test report."),
+    dict(id="outro", lead=0.6, tail=3.2,
+         vo="Thank you for watching. NutriTrack. Eat well. Track smarter."),
+]
+
+VO_PREFIX = "vo"
+
+
 # ── voice-over ──────────────────────────────────────────────────────────────
 def read_wav(path):
     with wave.open(path) as w:
@@ -498,7 +603,7 @@ def read_wav(path):
 def make_voice():
     ps = os.path.join(ROOT, "scripts", "tts.ps1")
     for i, sc in enumerate(SCENES):
-        path = os.path.join(TMP, f"vo_{i:02d}.wav")
+        path = os.path.join(TMP, f"{VO_PREFIX}_{i:02d}.wav")
         txt_path = path + ".txt"
         if not (os.path.exists(path) and os.path.exists(txt_path) and open(txt_path, encoding="utf-8").read() == sc["vo"]):
             subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps,
@@ -620,10 +725,18 @@ def make_audio(total):
         voice[s: s + len(a)] += a[: n - s]
     logo_at = SCENES[1]["start"]
     music = make_music(total, logo_at)
-    # duck the music under the voice
-    env = np.convolve(np.abs(voice), np.ones(int(0.25 * SR)) / int(0.25 * SR), mode="same")
+    # duck the music under the voice (moving averages via cumulative sums: O(n),
+    # np.convolve with a 0.25 s window is far too slow for a 3-minute track)
+    def smooth(x, win_s):
+        k = int(win_s * SR)
+        c = np.concatenate([[0.0], np.cumsum(x, dtype=np.float64)])
+        lo = np.clip(np.arange(len(x)) - k // 2, 0, len(x))
+        hi = np.clip(np.arange(len(x)) + k - k // 2, 0, len(x))
+        return ((c[hi] - c[lo]) / k).astype(np.float32)
+
+    env = smooth(np.abs(voice), 0.25)
     env = np.clip(env / 0.06, 0, 1)
-    env = np.convolve(env, np.ones(int(0.3 * SR)) / int(0.3 * SR), mode="same")
+    env = smooth(env, 0.3)
     gain = 0.34 * (1 - 0.6 * env)
     mix = music * gain[:, None] + voice[:, None] * 0.95
     mix /= max(1.0, np.abs(mix).max() / 0.97)
@@ -659,6 +772,25 @@ class Assets:
         if key not in self.phones:
             self.phones[key] = make_phone(name, h)
         return self.phones[key]
+
+    def stat_card(self, big, cap, width):
+        key = ("stat", big, cap, width)
+        if key not in self.chips:
+            h = 300
+            ss = 2
+            card = Image.new("RGBA", (width * ss, h * ss), (0, 0, 0, 0))
+            ImageDraw.Draw(card).rounded_rectangle([0, 0, width * ss - 1, h * ss - 1], radius=36 * ss,
+                                                   fill=(255, 255, 255, 20), outline=(255, 255, 255, 50), width=2 * ss)
+            card = card.resize((width, h), Image.LANCZOS)
+            b = text_img(big, head(104), GREEN)
+            card.alpha_composite(b, (36 - 12, 40))
+            y = 175
+            for line in cap.split("\n"):
+                ti = text_img(line, body(30), WHITE)
+                card.alpha_composite(ti, (36 - 12, y))
+                y += 40
+            self.chips[key] = card
+        return self.chips[key]
 
     def chip(self, emoji, label, size=34, tint=None):
         key = (emoji, label, size, tint)
@@ -743,10 +875,14 @@ def scene_feature(A, c, t, d, sc):
         p = ease_out(prog(t, 1.0 + i * 0.35, 1.6 + i * 0.35))
         blit(c, chip, x0 + 60 * (1 - p), y, alpha=p, anchor="lt")
         y += chip.height + 22
-    ph = A.rig.compose(FLOWS[sc["flow"]](A.rig, t))
+    # Flows are choreographed for ~9 s; in longer scenes start them later so the
+    # taps land while the narration is describing them, not in the first seconds.
+    flow_t = t - max(0.0, (d - 9.0) * 0.6)
+    ph = A.rig.compose(FLOWS[sc["flow"]](A.rig, flow_t))
     p = ease_out(prog(t, 0.1, 1.0))
     float_y = 10 * math.sin(t * 1.3)
-    blit(c, ph, 1390, 545 + 160 * (1 - p) + float_y, alpha=p, scale=0.94 + 0.06 * p)
+    push_in = 0.035 * ease_in_out(prog(t, 1.0, d))  # slow zoom keeps long holds alive
+    blit(c, ph, 1390, 545 + 160 * (1 - p) + float_y, alpha=p, scale=0.94 + 0.06 * p + push_in)
 
 
 def scene_offline(A, c, t, d):
@@ -840,6 +976,21 @@ def scene_tech(A, c, t, d):
         y += 150
 
 
+def scene_stats(A, c, t, d):
+    l1 = text_img("Tested and verified", head(92), WHITE)
+    line_in(c, l1, W / 2, 230, t, 0.15, anchor="c")
+    stats = [("4 / 4", "unit tests passing"), ("0", "analyzer issues"),
+             ("403", "outsiders blocked by\nFirestore security rules"), ("16", "bugs logged and fixed")]
+    cw, gap = 380, 36
+    x0 = W / 2 - (4 * cw + 3 * gap) / 2
+    for i, (big, cap) in enumerate(stats):
+        p = ease_back(prog(t, 0.4 + i * 0.2, 1.0 + i * 0.2))
+        card = A.stat_card(big, cap, cw)
+        blit(c, card, x0 + i * (cw + gap) + cw / 2, 560, alpha=clamp(p), scale=max(0.01, 0.7 + 0.3 * p))
+    note = text_img("Full results: TEST_REPORT.md", body(34), SOFT)
+    line_in(c, note, W / 2, 820, t, 1.4, anchor="c")
+
+
 def scene_outro(A, c, t, d):
     p = ease_back(prog(t, 0.0, 0.8))
     blit(c, A.logo_glow, W / 2, 380, alpha=clamp(p))
@@ -868,6 +1019,8 @@ def render_scene(A, sc, t):
         scene_dark(A, c, t, d)
     elif kind == "tech":
         scene_tech(A, c, t, d)
+    elif kind == "stats":
+        scene_stats(A, c, t, d)
     elif kind == "outro":
         scene_outro(A, c, t, d)
     return c
@@ -890,6 +1043,10 @@ def frame_at(A, T, total):
 
 # ── main ────────────────────────────────────────────────────────────────────
 def main():
+    global SCENES, OUT, VO_PREFIX
+    if "--demo" in sys.argv:
+        SCENES, VO_PREFIX = DEMO_SCENES, "demo"
+        OUT = os.path.join(ROOT, "261039023_AppDemo.mp4")
     total = make_voice()
     print(f"timeline: {total:.1f} s")
     for sc in SCENES:

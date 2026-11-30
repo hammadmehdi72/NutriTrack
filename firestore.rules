@@ -12,7 +12,14 @@ service cloud.firestore {
                               && request.resource.data.name is string
                               && request.resource.data.name.size() > 0
                               && request.resource.data.calories is int
-                              && request.resource.data.calories >= 0;
+                              && request.resource.data.calories >= 0
+                              // a photo may be a Storage URL or a compressed
+                              // inline data: URL; cap it well under the 1 MB
+                              // Firestore document limit
+                              && (!('imageUrl' in request.resource.data)
+                                  || request.resource.data.imageUrl == null
+                                  || (request.resource.data.imageUrl is string
+                                      && request.resource.data.imageUrl.size() < 400000));
       }
     }
     // Everything else is denied by default.
