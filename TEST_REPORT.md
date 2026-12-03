@@ -3,7 +3,7 @@
 **Tester**: Hammad Mehdi (emulator runs carried out with Claude Code)
 **Last updated**: 26 November 2026
 **Test device**: Android Emulator, Pixel 10 Pro profile, debug build connected to Firebase project `nutritrack-261039023`
-**Status**: Core features, photos and security rules verified on the emulator (30 November 2026). Firebase Storage is not enabled on the project (it needs the Blaze plan), so photos use the built-in Firestore fallback; cases marked PENDING need credentials typed by the tester.
+**Status**: Core features, photos, security rules and the release APK verified on the emulator (30 November - 4 December 2026). Firebase Storage is not enabled on the project (it needs the Blaze plan), so photos use the built-in Firestore fallback; cases marked PENDING need credentials typed by the tester.
 
 ---
 
@@ -63,7 +63,7 @@ Results below are what was actually observed. **PENDING** = not run yet (needs t
 | **R11** | Meal photo upload | Log a meal, choose a photo from the gallery, save | Photo stored with the meal and synced; thumbnail shown | "Garden Salad" saved with a gallery photo; badge Synced; thumbnail shown in the Diary and in the full-screen viewer. Log: Firebase Storage returned object-not-found (Storage not enabled), so the app saved a compressed JPEG copy inside the Firestore meal document, which Firestore accepted under the size rule | PASS (Firestore fallback) |
 | **R12** | Cascading image delete | Delete a meal that has a photo | Meal document and its image are removed | In fallback mode the image lives inside the meal document, so deleting the meal (R21) removes both. Deleting a Storage file can only be tested once Storage is enabled | PASS (fallback) |
 | **R13** | Profile photo | Profile → camera badge → pick a photo | Avatar updates; photo reference saved to users/{uid}.photoUrl | Avatar updated immediately on the Profile screen; same Storage → Firestore fallback as R11 (256 px copy). Firestore document not inspected directly | PASS |
-| **R14** | Edit name | Profile → edit name | Name updates on Profile and Dashboard; users/{uid}.displayName updated | | PENDING |
+| **R14** | Edit name | Profile → pencil → change "hammad ali" to "Hammad Ali" → Save | Name updates on Profile and Dashboard; users/{uid}.displayName updated | "Name updated" message; Profile shows "Hammad Ali"; Dashboard greets "Hammad"; no Firestore errors in the log | PASS |
 | **R15** | Change email | Profile → change email | Verification email sent to the new address | | PENDING |
 | **R16** | Debounced search | Type in Diary search, then a term with no match | List filters after a short pause; empty state; clear/reset works | "oat" → 1 meal (Oats Test); "oatzzz" → 0 meals with the "No Matching Meals" empty state and a Reset All Filters button | PASS |
 | **R17** | Filter + sort | Pick a category, then each calorie sort | Correct subset and order; reset option appears | Dinner chip → 1 meal (Dinner only) and "Reset Filters" appeared; Calories Low→High and High→Low ordered 300/777 and 777/300 correctly. Filter count badge not checked | PASS |
