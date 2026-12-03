@@ -111,7 +111,7 @@ GitHub runs the same two commands, then builds the release APK, on every push to
 
 | Requirement | How to verify | Code | Test |
 |---|---|---|---|
-| Display / edit name and email, profile picture, saved to Firestore | Profile → pencil icons; camera badge | `profile_screen.dart` `_showEditNameDialog`, `_changeAvatar`; `database_service.dart` `saveUserProfile` | R13 ✅, R14–R15 ⏳ |
+| Display / edit name and email, profile picture, saved to Firestore | Profile → pencil icons; camera badge | `profile_screen.dart` `_showEditNameDialog`, `_changeAvatar`; `database_service.dart` `saveUserProfile` | R13, R14 ✅, R15 ⏳ |
 | 3+ settings: dark mode, notifications preference, calorie goal | Profile toggles | `lib/services/preference_service.dart` (`setDarkMode`, `setDailyCalorieGoal`, …) | R24 ✅ |
 | shared_preferences, load on start, apply immediately | Toggle dark mode → instant; restart → kept | `preference_service.dart` | R24 ✅ |
 | About, version, logout | Profile → About NutriTrack; Log Out | `profile_screen.dart` `_showAboutDialog` | ✅ |
@@ -141,19 +141,17 @@ GitHub runs the same two commands, then builds the release APK, on every push to
 | # | Item | Required name / place | Status |
 |---|---|---|---|
 | 1 | Source code on GitHub | Repo named `261039023_NutriTrack`, **public** or instructor added | ⏳ rename + make public |
-| 2 | APK | `NutriTrack_v1.0.apk` (download from Actions → Artifacts) | ⏳ download and replace |
+| 2 | APK | `NutriTrack_v1.0.apk` in the repo root (release build, also built by GitHub Actions) | ✅ |
 | 3 | README.md | repo root | ✅ |
 | 4 | Screenshots (7+) | `assets/screenshots/` (12 files) | ✅ |
 | 5 | Demo video 2–5 min, MP4 | `261039023_AppDemo.mp4` (3:08) | ✅ |
 | 6 | Database schema | [`DATABASE_SCHEMA.md`](DATABASE_SCHEMA.md) | ✅ |
 | 7 | Test report | [`TEST_REPORT.md`](TEST_REPORT.md) | ✅ (finish the ⏳ rows) |
-| 8 | Presentation 10–15 slides, PDF | `261039023_Presentation.pdf` (export the 14-slide deck) | ⏳ export |
+| 8 | Presentation 10–15 slides, PDF | `261039023_Presentation.pdf` (14 slides) | ✅ |
 
 ## What is left for you (⏳)
 
-1. Run tests **R1, R2, R3, R4, R5, R9, R14, R15** in `TEST_REPORT.md` and write in the results.
+1. Run tests **R1, R2, R3, R4, R5, R9, R15** in `TEST_REPORT.md` and write in the results (they need a typed password, a real inbox or the Firebase console).
 2. GitHub: **Settings → Repository name** → `261039023_NutriTrack`; **Settings → Change visibility → Public** (or add your instructor as a collaborator).
-3. Download the APK from **Actions → Artifacts → NutriTrack_v1.0**, save it as `NutriTrack_v1.0.apk`.
-4. Export the presentation as `261039023_Presentation.pdf`.
-5. Upload the APK, video, presentation PDF and repo link to the Google Drive folder.
-6. Optional: enable Firebase Storage (Blaze plan) so photos go to Storage instead of the Firestore fallback.
+3. Upload `NutriTrack_v1.0.apk`, `261039023_AppDemo.mp4`, `261039023_Presentation.pdf` and the repo link to the Google Drive folder.
+4. Optional: enable Firebase Storage (Blaze plan) so photos go to Storage instead of the Firestore fallback.
