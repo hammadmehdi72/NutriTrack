@@ -1,3 +1,8 @@
+// PURPOSE:  Add or edit a meal.
+// USES:     Form, image_picker, PopScope.
+// STRATEGY: Validate before saving, and ask before throwing away typed changes.
+// DOES:     Collects meal details and photo, then saves them.
+
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -62,6 +67,7 @@ class _MealFormScreenState extends State<MealFormScreen> {
 
   bool get _hasUnsavedChanges => !_saved && _snapshot() != _initialSnapshot;
 
+  // Back button: ask before losing typed changes.
   /// Back button handling: ask before throwing away a half-filled form.
   Future<void> _confirmDiscard() async {
     final discard = await showDialog<bool>(
@@ -212,6 +218,7 @@ class _MealFormScreenState extends State<MealFormScreen> {
     );
   }
 
+  // Validate, upload the photo, then add or update the meal.
   Future<void> _saveMeal() async {
     if (!_formKey.currentState!.validate()) return;
 

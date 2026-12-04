@@ -1,3 +1,8 @@
+// PURPOSE:  The home screen.
+// USES:     Provider, DatabaseService, PreferenceService.
+// STRATEGY: Read today's meals and goals and show them as cards.
+// DOES:     Shows calories, macros, water, a tip and meals by category.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';

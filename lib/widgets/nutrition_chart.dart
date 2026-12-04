@@ -1,3 +1,8 @@
+// PURPOSE:  The two charts.
+// USES:     fl_chart.
+// STRATEGY: Take numbers in and draw them.
+// DOES:     Macro donut and weekly calorie bars.
+
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../utils/constants.dart';

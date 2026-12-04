@@ -1,3 +1,8 @@
+// PURPOSE:  Describes one food from the online food database.
+// USES:     Plain Dart.
+// STRATEGY: Read the API's JSON safely, using defaults when a value is missing.
+// DOES:     Turns Open Food Facts JSON into a typed object.
+
 class NutritionInfo {
   final String code;
   final String productName;

@@ -1,3 +1,8 @@
+// PURPOSE:  Shows any saved photo.
+// USES:     Flutter Image.
+// STRATEGY: A photo may be a web link, text data or a file, so handle all three in one place.
+// DOES:     Displays the photo with a loading spinner and placeholder.
+
 import 'dart:convert';
 import 'dart:io';
 

@@ -1,3 +1,8 @@
+// PURPOSE:  AI food scanner (extra feature).
+// USES:     image_picker, http, Google Gemini.
+// STRATEGY: With the user's own Gemini key, ask the AI. Without it, the user types the dish name and values come from a built-in list or the food API.
+// DOES:     Estimates calories and macros for a meal.
+
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';

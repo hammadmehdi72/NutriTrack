@@ -1,3 +1,8 @@
+// PURPOSE:  One meal shown as a card.
+// USES:     share_plus.
+// STRATEGY: A reusable widget used wherever a meal is listed.
+// DOES:     Shows photo and details, full-screen photo, share and favourite.
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';

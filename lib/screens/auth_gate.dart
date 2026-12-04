@@ -1,3 +1,8 @@
+// PURPOSE:  Decides: login screen or app.
+// USES:     StreamBuilder.
+// STRATEGY: Listen to the login state, so screens switch by themselves.
+// DOES:     Shows the app if signed in, otherwise the login screen.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';

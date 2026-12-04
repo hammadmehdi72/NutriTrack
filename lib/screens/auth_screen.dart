@@ -1,3 +1,8 @@
+// PURPOSE:  Login, register and forgot password.
+// USES:     Form validation, AuthService.
+// STRATEGY: Check the input first, then call the service and show a clear message.
+// DOES:     Sign in, create account, remember me, reset password and demo login.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';

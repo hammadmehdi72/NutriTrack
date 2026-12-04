@@ -1,3 +1,8 @@
+// PURPOSE:  Input checking rules.
+// USES:     Regular expressions.
+// STRATEGY: Return an error message, or nothing when the input is fine.
+// DOES:     Checks email, password, required fields and numbers.
+
 class AppValidators {
   static String? validateEmail(String? value) {
     if (value == null || value.trim().isEmpty) {

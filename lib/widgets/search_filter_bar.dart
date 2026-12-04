@@ -1,3 +1,8 @@
+// PURPOSE:  Search box, filter chips and sort button.
+// USES:     Flutter widgets.
+// STRATEGY: It only reports what the user chose; the diary screen does the filtering.
+// DOES:     Search, category, favourites, sort and reset.
+
 import 'package:flutter/material.dart';
 import '../utils/constants.dart';
 

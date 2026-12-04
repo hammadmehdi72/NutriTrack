@@ -1,3 +1,8 @@
+// PURPOSE:  Describes a user's profile.
+// USES:     Plain Dart.
+// STRATEGY: A model with to/from map. Note: the screens currently read these values from the services instead.
+// DOES:     Holds name, email, photo and preferences.
+
 class UserProfile {
   final String uid;
   final String email;

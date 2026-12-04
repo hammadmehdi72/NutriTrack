@@ -1,3 +1,8 @@
+// PURPOSE:  Talks to the online food database (REST API).
+// USES:     http, Open Food Facts.
+// STRATEGY: GET request with a timeout and one retry; show sample results if it fails so the app never crashes.
+// DOES:     Searches foods and reports loading and error states to the screen.
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -15,6 +20,7 @@ class ApiService extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   List<NutritionInfo> get searchResults => _searchResults;
 
+  // Send the GET request, read the JSON, handle every error.
   Future<List<NutritionInfo>> searchFoods(String query, {int retryCount = 1}) async {
     if (query.trim().isEmpty) {
       _searchResults = [];
@@ -91,6 +97,7 @@ class ApiService extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Sample foods shown when the API cannot be reached.
   List<NutritionInfo> _getMockResults(String query) {
     final q = query.toLowerCase();
     final allMocks = [

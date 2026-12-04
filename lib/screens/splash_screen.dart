@@ -1,3 +1,8 @@
+// PURPOSE:  First screen shown.
+// USES:     Flutter animation.
+// STRATEGY: Play a short logo animation, then let AuthGate decide where to go.
+// DOES:     Shows the logo and moves on after about 2 seconds.
+
 import 'package:flutter/material.dart';
 import '../utils/constants.dart';
 import '../widgets/brand_logo.dart';

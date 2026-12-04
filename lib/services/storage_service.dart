@@ -1,3 +1,8 @@
+// PURPOSE:  Handles photos.
+// USES:     image_picker, Firebase Storage, image.
+// STRATEGY: Try Firebase Storage first. If it fails, save a small compressed copy as text in Firestore.
+// DOES:     Pick from camera or gallery, compress, upload and delete photos.
+
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -27,6 +32,7 @@ class StorageService extends ChangeNotifier {
     }
   }
 
+  // Open camera or gallery and shrink large photos.
   Future<XFile?> pickImage({required ImageSource source}) async {
     try {
       final XFile? pickedFile = await _picker.pickImage(
@@ -97,6 +103,7 @@ class StorageService extends ChangeNotifier {
     }
   }
 
+  // Delete the photo from Firebase Storage if it is stored there.
   Future<void> deleteImage(String? imageUrl) async {
     if (imageUrl == null || imageUrl.isEmpty) return;
     try {

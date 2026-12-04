@@ -1,3 +1,8 @@
+// PURPOSE:  The NutriTrack logo.
+// USES:     Flutter widgets.
+// STRATEGY: Draw the logo in code so it stays sharp at any size.
+// DOES:     Small, medium or large logo.
+
 import 'package:flutter/material.dart';
 import '../utils/constants.dart';
 
