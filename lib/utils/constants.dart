@@ -1,3 +1,8 @@
+// PURPOSE:  Fixed values in one place.
+// USES:     Plain Dart.
+// STRATEGY: Avoid repeating text and numbers around the app.
+// DOES:     App name, storage keys, API address and colours.
+
 import 'package:flutter/material.dart';
 
 class AppConstants {

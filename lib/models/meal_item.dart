@@ -1,3 +1,8 @@
+// PURPOSE:  Describes one meal.
+// USES:     Plain Dart.
+// STRATEGY: One shared shape for a meal, so phone storage and Firestore use the same fields.
+// DOES:     Holds name, calories, macros, photo and date, and converts to and from a map/JSON.
+
 import 'dart:convert';
 
 class MealItem {

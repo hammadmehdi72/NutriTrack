@@ -30,16 +30,16 @@ GitHub runs the same two commands, then builds the release APK, on every push to
 |---|---|---|---|
 | Email + password fields with validation | Create Account tab → submit empty / bad email | `lib/utils/validators.dart` (`validateEmail`, `validatePassword`) | R19 ✅ |
 | Confirm password field | Create Account → type different passwords → "Passwords do not match" | `validators.dart` `validateConfirmPassword` | code only ⚠️ not tested |
-| Firebase Auth integration | Register → account appears in Firebase console → Authentication → Users | `lib/services/auth_service.dart` `createUserWithEmailAndPassword` (l.115) | 1.1 ✅ |
+| Firebase Auth integration | Register → account appears in Firebase console → Authentication → Users | `lib/services/auth_service.dart` `createUserWithEmailAndPassword` | 1.1 ✅ |
 | Loading indicator during signup | Button shows a spinner while waiting | `lib/screens/auth_screen.dart` | 1.1 ✅ |
 | Success / error messages | Toast on success; dialog on failure | `auth_screen.dart` `_showToast`, `_showErrorDialog` | ✅ |
 | Remember me | Tick it, log in, log out → email is pre-filled | `auth_service.dart` `_persistSession` | R7 ✅ |
-| `signInWithEmailAndPassword` | Log in with a real account | `auth_service.dart` l.151 | R6 ✅ |
-| Clear errors for invalid credentials | Wrong password / unknown email → readable message | `auth_service.dart` `_parseFirebaseError` (l.343+) | R1, R2 ✅ |
-| Forgot password screen + reset email + confirmation | Forgot Password? → enter email → confirmation → email arrives | `auth_service.dart` `sendPasswordResetEmail` (l.175) | R4 ✅ |
+| `signInWithEmailAndPassword` | Log in with a real account | `auth_service.dart` | R6 ✅ |
+| Clear errors for invalid credentials | Wrong password / unknown email → readable message | `auth_service.dart` `_parseFirebaseError` | R1, R2 ✅ |
+| Forgot password screen + reset email + confirmation | Forgot Password? → enter email → confirmation → email arrives | `auth_service.dart` `sendPasswordResetEmail` | R4 ✅ |
 | Auto-login / session persists across restarts | Log in, close app from recents, reopen → Dashboard | `auth_service.dart` `initialize` | R5, R6 ✅ |
 | StreamBuilder for auth state | Log in/out switches screens without manual navigation | `lib/screens/auth_gate.dart` | R6, R7 ✅ |
-| Logout | Profile → Log Out → Confirm | `auth_service.dart` `signOut` (l.251) | R7 ✅ |
+| Logout | Profile → Log Out → Confirm | `auth_service.dart` `signOut` | R7 ✅ |
 
 ## Feature 2 — Database Integration (15 pts)
 
@@ -49,20 +49,20 @@ GitHub runs the same two commands, then builds the release APK, on every push to
 | Cloud Firestore, user-specific collections | Console → `users/{uid}/meals` holds your meals | `database_service.dart` `_mealsRef()` | R8 ✅ |
 | Real-time sync | Edit a meal in the console → app updates in seconds | `database_service.dart` `_listenToRemote` (snapshots) | R9 ✅ |
 | Proper security rules | Rules tab shows per-user rules; outsider read/write → 403 | [`firestore.rules`](firestore.rules) | R18 ✅ |
-| CREATE: local + cloud, validation, unique id, confirmation | Log Meal → empty name/calories rejected → save → "Meal added to diary!" | `database_service.dart` `addMeal` (l.233); `meal_form_screen.dart` validators; `uuid` ids | 2.1, R8 ✅ |
+| CREATE: local + cloud, validation, unique id, confirmation | Log Meal → empty name/calories rejected → save → "Meal added to diary!" | `database_service.dart` `addMeal`; `meal_form_screen.dart` validators; `uuid` ids | 2.1, R8 ✅ |
 | READ: list, StreamBuilder, empty state | Diary tab; delete everything → empty-state message | `lib/screens/meal_list_screen.dart` (`StreamBuilder<List<MealItem>>`, `_buildEmptyState`) | 2.2, R16 ✅ |
 | UPDATE: local + cloud, validation, immediate UI | ⋮ → Edit → change calories → card updates | `database_service.dart` `updateMeal` | R20 ✅ |
 | DELETE: confirmation dialog, cascading delete, UI update | ⋮ → Delete → "Are you sure?" → removed | `meal_list_screen.dart` `_confirmDelete`; `deleteMeal` also deletes the photo | R21 ✅ · photo cascade R12 ⏳ |
-| Offline-first, queue offline, auto-sync, sync indicator | Airplane mode → add meal (badge **Offline**) → internet on → badge **Synced** with no tap | `database_service.dart` `_enqueue`, `_startConnectivityWatch` (l.94), `syncData`; `lib/widgets/sync_status_chip.dart` | R10 ✅ |
+| Offline-first, queue offline, auto-sync, sync indicator | Airplane mode → add meal (badge **Offline**) → internet on → badge **Synced** with no tap | `database_service.dart` `_enqueue`, `_startConnectivityWatch`, `syncData`; `lib/widgets/sync_status_chip.dart` | R10 ✅ |
 
 ## Feature 3 — RESTful API (10 pts)
 
 | Requirement | How to verify | Code | Test |
 |---|---|---|---|
 | Relevant external API | Food DB tab → search "banana" | Open Food Facts, `lib/services/api_service.dart` | R22 ✅ |
-| GET with `http`, headers, timeout | — | `api_service.dart` l.35-40 (`http.get`, headers, `.timeout`) | ✅ |
+| GET with `http`, headers, timeout | — | `api_service.dart` (`http.get`, headers, `.timeout`) | ✅ |
 | JSON parsing, models, nested JSON, type-safe | Results show calories + macros | `lib/models/nutrition_info.dart` `fromJson` (nested `nutriments`) | R22 ✅ |
-| HTTP errors (404, 500), timeout, friendly messages, retry | Airplane mode → search → message + sample results, no crash | `api_service.dart` l.55-70 (`SocketException` retry, `TimeoutException`) | 3.3 ⚠️ server error (503) only |
+| HTTP errors (404, 500), timeout, friendly messages, retry | Airplane mode → search → message + sample results, no crash | `api_service.dart` (`SocketException` retry, `TimeoutException`) | 3.3 ⚠️ server error (503) only |
 | Loading state | Spinner "Querying Open Food Facts API…" | `lib/screens/recipe_search_screen.dart` | R22 ✅ |
 
 ## Feature 4 — UI & Navigation (15 pts)
@@ -80,12 +80,12 @@ GitHub runs the same two commands, then builds the release APK, on every push to
 
 | Requirement | How to verify | Code | Test |
 |---|---|---|---|
-| image_picker: camera + gallery, preview before saving | Log Meal → Add Meal Photo → Camera / Gallery → preview shown in form | `lib/services/storage_service.dart` `pickImage` (l.30); `meal_form_screen.dart` `_buildImagePreview` | R11 gallery ✅ · camera ⏳ |
+| image_picker: camera + gallery, preview before saving | Log Meal → Add Meal Photo → Camera / Gallery → preview shown in form | `lib/services/storage_service.dart` `pickImage`; `meal_form_screen.dart` `_buildImagePreview` | R11 gallery ✅ · camera ⏳ |
 | Permissions | Android asks on first camera/gallery use | handled by `image_picker` | ⏳ camera not tested |
-| Upload to Firebase Storage, naming, download URL, URL in Firestore | Console → Storage → `users/{uid}/meals/{mealId}_{timestamp}.jpg` | `storage_service.dart` `uploadMealImage` (`putFile`, l.73) | ⚠️ see note |
+| Upload to Firebase Storage, naming, download URL, URL in Firestore | Console → Storage → `users/{uid}/meals/{mealId}_{timestamp}.jpg` | `storage_service.dart` `uploadMealImage` (`putFile`,) | ⚠️ see note |
 | Thumbnails, full-screen viewer, placeholder | Diary card thumbnail → tap → full-screen | `lib/widgets/meal_card.dart` `_showFullScreenImage`; `lib/widgets/app_image.dart` | R11 ✅ |
 | Delete images, compression, large images | Delete meal → photo gone; photos resized before upload | `storage_service.dart` `deleteImage`, `_compressJpeg` | R12 ⏳ photo delete not tested |
-| Profile picture | Profile → camera badge → pick photo | `profile_screen.dart` `_changeAvatar` (l.18) | R13 ✅ |
+| Profile picture | Profile → camera badge → pick photo | `profile_screen.dart` `_changeAvatar` | R13 ✅ |
 
 > **Note — Storage.** Firebase Storage needs the Blaze plan on new projects and is not enabled on `nutritrack-261039023`. The app tries Storage first; when it is unavailable it stores a compressed copy (≈30–60 KB) inside the Firestore document, so photos still sync to the cloud. Enabling Storage in the console switches uploads to Storage with no code change.
 
@@ -121,7 +121,7 @@ GitHub runs the same two commands, then builds the release APK, on every push to
 | Feature | How to verify | Code | Test |
 |---|---|---|---|
 | **Data Visualization** (fl_chart) | Analytics tab: macro donut, weekly calorie bars, KPI cards | `lib/widgets/nutrition_chart.dart`; `analytics_screen.dart` | R25 ✅ donut · weekly chart not checked |
-| **Social Sharing** (share_plus) | Meal ⋮ → Share; Profile → Share Daily Progress | `meal_card.dart` l.32; `profile_screen.dart` | 8.2 ⏳ not tested |
+| **Social Sharing** (share_plus) | Meal ⋮ → Share; Profile → Share Daily Progress | `meal_card.dart`; `profile_screen.dart` | 8.2 ⏳ not tested |
 | Extra: Offline Mode | See Feature 2 offline row | `database_service.dart` | R10 ✅ |
 
 ## Code quality, docs, testing

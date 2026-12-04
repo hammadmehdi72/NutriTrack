@@ -1,3 +1,8 @@
+// PURPOSE:  Remembers the user's settings.
+// USES:     shared_preferences.
+// STRATEGY: Load once at start; every change is saved and screens update immediately.
+// DOES:     Dark mode, calorie goal, reminders, water count and body stats.
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/constants.dart';
@@ -43,6 +48,7 @@ class PreferenceService extends ChangeNotifier {
   String get userActivityLevel => _userActivityLevel;
   String get userNutritionGoal => _userNutritionGoal;
 
+  // Load all saved settings when the app starts.
   Future<void> initialize() async {
     if (_initialized) return;
     _prefs = await SharedPreferences.getInstance();
@@ -193,6 +199,7 @@ class PreferenceService extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Daily calories from age, height, weight and activity (Mifflin-St Jeor).
   int calculateRecommendedCalories() {
     // Mifflin-St Jeor BMR Equation
     final bmr = (10 * _userWeightKg) + (6.25 * _userHeightCm) - (5 * _userAge) + 5;

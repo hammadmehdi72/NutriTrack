@@ -1,3 +1,8 @@
+// PURPOSE:  Charts and statistics.
+// USES:     fl_chart widgets.
+// STRATEGY: Calculate totals from the saved meals and draw them.
+// DOES:     Shows summary cards, a macro donut and a weekly calorie chart.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/database_service.dart';

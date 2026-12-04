@@ -1,3 +1,8 @@
+// PURPOSE:  Search the food database.
+// USES:     ApiService.
+// STRATEGY: Show loading, results or an error depending on the service state.
+// DOES:     Searches foods and adds one to the diary.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';

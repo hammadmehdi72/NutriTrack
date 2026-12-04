@@ -1,4 +1,9 @@
-﻿import 'package:flutter/material.dart';
+﻿// PURPOSE:  The starting point of the app.
+// USES:     Firebase, Provider.
+// STRATEGY: Start Firebase and the services first, then share them with every screen.
+// DOES:     Opens the app, sets light/dark theme and shows the splash screen.
+
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';

@@ -1,3 +1,8 @@
+// PURPOSE:  A reusable text box.
+// USES:     TextFormField.
+// STRATEGY: One style and one way to validate.
+// DOES:     Label, hint, icon and validation.
+
 import 'package:flutter/material.dart';
 
 class CustomTextField extends StatelessWidget {

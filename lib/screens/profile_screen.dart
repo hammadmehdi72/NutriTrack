@@ -1,3 +1,8 @@
+// PURPOSE:  Profile and settings.
+// USES:     Provider, share_plus.
+// STRATEGY: Each setting calls a service, which saves it and refreshes the screen.
+// DOES:     Edit name, email, photo, body stats and settings, share a report and log out.
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';

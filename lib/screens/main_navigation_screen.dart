@@ -1,3 +1,8 @@
+// PURPOSE:  The frame around the main tabs.
+// USES:     NavigationBar, IndexedStack.
+// STRATEGY: Keep all tabs alive so they remember their state when you switch.
+// DOES:     Switches between Dashboard, Diary, Analytics, Food DB and Profile.
+
 import 'package:flutter/material.dart';
 import '../utils/constants.dart';
 import 'dashboard_screen.dart';

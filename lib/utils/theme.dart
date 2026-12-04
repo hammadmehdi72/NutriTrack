@@ -1,3 +1,8 @@
+// PURPOSE:  The look of the app.
+// USES:     Material 3 ThemeData.
+// STRATEGY: Define light and dark styles once.
+// DOES:     Colours, buttons, inputs and bars.
+
 import 'package:flutter/material.dart';
 import 'constants.dart';
 

@@ -1,3 +1,8 @@
+// PURPOSE:  The meal diary.
+// USES:     StreamBuilder, ListView.
+// STRATEGY: Listen to the live meal list, then apply search, filters and sort.
+// DOES:     Shows meals; lets you search, filter, sort, edit and delete.
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -31,6 +36,7 @@ class _MealListScreenState extends State<MealListScreen> {
     super.dispose();
   }
 
+  // Wait a moment after typing before searching (debounce).
   /// Debounced search: waits until the user pauses typing before filtering.
   void _onSearchChanged(String value) {
     _debounce?.cancel();
@@ -58,6 +64,7 @@ class _MealListScreenState extends State<MealListScreen> {
     });
   }
 
+  // Apply search, category and favourite filters, then sort.
   List<MealItem> _filterAndSortMeals(List<MealItem> rawMeals) {
     var list = rawMeals.where((meal) {
       // 1. Text Search Filter
@@ -103,6 +110,7 @@ class _MealListScreenState extends State<MealListScreen> {
     return list;
   }
 
+  // Always ask before deleting.
   void _confirmDelete(BuildContext context, DatabaseService dbService, String mealId) {
     showDialog(
       context: context,

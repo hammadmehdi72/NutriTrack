@@ -1,3 +1,8 @@
+// PURPOSE:  Password strength meter.
+// USES:     AppValidators.
+// STRATEGY: Score the password as the user types.
+// DOES:     Shows strength, rules met and whether passwords match.
+
 import 'package:flutter/material.dart';
 import '../utils/constants.dart';
 import '../utils/validators.dart';

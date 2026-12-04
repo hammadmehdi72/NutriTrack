@@ -1,3 +1,8 @@
+// PURPOSE:  The Synced / Syncing / Offline badge.
+// USES:     Provider.
+// STRATEGY: Watch the database service and change colour with its state.
+// DOES:     Shows sync state; tap for details and retry.
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/database_service.dart';

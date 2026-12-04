@@ -1,3 +1,8 @@
+// PURPOSE:  Everything about accounts.
+// USES:     Firebase Authentication, shared_preferences, crypto.
+// STRATEGY: Use Firebase. If Firebase is not configured, fall back to local accounts with hashed passwords.
+// DOES:     Register, log in, log out, reset password, change name/email, remember the session.
+
 import 'dart:async';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
@@ -39,6 +44,7 @@ class AuthService extends ChangeNotifier {
   final StreamController<String?> _authStreamController = StreamController<String?>.broadcast();
   Stream<String?> get authStateChanges => _authStreamController.stream;
 
+  // On app start: restore the signed-in user if there is one.
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
     _rememberMe = prefs.getBool(AppConstants.prefKeyRememberMe) ?? false;
@@ -102,6 +108,7 @@ class AuthService extends ChangeNotifier {
     return prefs.getString(AppConstants.prefKeySavedEmail);
   }
 
+  // Create a new account.
   Future<void> registerWithEmailPassword({
     required String email,
     required String password,
@@ -137,6 +144,7 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  // Log in with email and password.
   Future<void> signInWithEmailPassword({
     required String email,
     required String password,
@@ -172,6 +180,7 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  // Ask Firebase to email a password reset link.
   Future<void> sendPasswordResetEmail(String email) async {
     _isLoading = true;
     notifyListeners();
@@ -248,6 +257,7 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  // Log out and clear the saved session.
   Future<void> signOut() async {
     _isLoading = true;
     notifyListeners();
@@ -273,6 +283,7 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  // Remember the session; keep the email only if Remember Me is ticked.
   Future<void> _persistSession() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(AppConstants.prefKeyRememberMe, _rememberMe);
@@ -294,6 +305,7 @@ class AuthService extends ChangeNotifier {
 
   // ── Local fallback account store ───────────────────────────────────────────
 
+  // Offline fallback only: never store the real password, store its hash.
   String _hashPassword(String password, String salt) =>
       sha256.convert(utf8.encode('$salt:$password')).toString();
 
@@ -341,6 +353,7 @@ class AuthService extends ChangeNotifier {
     return account;
   }
 
+  // Turn Firebase error codes into friendly sentences.
   String _parseFirebaseError(FirebaseAuthException e) {
     switch (e.code) {
       case 'user-not-found':

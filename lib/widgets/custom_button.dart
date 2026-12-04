@@ -1,3 +1,8 @@
+// PURPOSE:  A reusable button.
+// USES:     Flutter buttons.
+// STRATEGY: One style for the whole app.
+// DOES:     Button with optional icon and loading spinner.
+
 import 'package:flutter/material.dart';
 import '../utils/constants.dart';
 

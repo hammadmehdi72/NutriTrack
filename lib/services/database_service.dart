@@ -1,3 +1,8 @@
+// PURPOSE:  Saves and loads meals.
+// USES:     Cloud Firestore, shared_preferences, connectivity_plus.
+// STRATEGY: Offline-first: save on the phone first, send to the cloud after, queue it if that fails.
+// DOES:     Add, read, edit, delete meals, auto-sync when internet returns, and work out totals.
+
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -64,6 +69,7 @@ class DatabaseService extends ChangeNotifier {
   bool get _canUseCloud =>
       _isFirestoreAvailable && _firestore != null && _currentUserId != null;
 
+  // Start up: connect to Firestore, load saved meals, watch the network.
   Future<void> initialize(String? userId) async {
     _currentUserId = userId;
     try {
@@ -89,6 +95,7 @@ class DatabaseService extends ChangeNotifier {
   static bool _hasNetwork(List<ConnectivityResult> results) =>
       results.any((r) => r != ConnectivityResult.none);
 
+  // When internet comes back, send everything that was waiting.
   /// Watches the network. Going offline flips the sync indicator; coming back
   /// online replays the offline queue and re-attaches the live listener.
   Future<void> _startConnectivityWatch() async {
@@ -110,6 +117,7 @@ class DatabaseService extends ChangeNotifier {
     }
   }
 
+  // A different user logged in: load that user's data.
   Future<void> updateUserId(String? userId) async {
     if (_currentUserId == userId) return;
     await _remoteSub?.cancel();
@@ -124,6 +132,7 @@ class DatabaseService extends ChangeNotifier {
 
   String _localKey(String base) => '${base}_${_currentUserId ?? "guest"}';
 
+  // Read meals saved on the phone.
   Future<void> _loadLocalMeals() async {
     _isLoading = true;
     notifyListeners();
@@ -174,11 +183,13 @@ class DatabaseService extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Put a change in the waiting line (offline queue).
   Future<void> _enqueue(Map<String, dynamic> op) async {
     _offlineQueue.add(op);
     await _saveOfflineQueue();
   }
 
+  // Try to write to the cloud; if it fails, queue it for later.
   /// Runs a Firestore write; on failure records a friendly error and queues the op.
   Future<void> _cloudWrite(Future<void> Function() write, Map<String, dynamic> queuedOp) async {
     // Known to be offline: queue straight away instead of waiting for a timeout.
@@ -207,6 +218,7 @@ class DatabaseService extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Turn Firebase error codes into friendly sentences.
   /// Maps Firestore error codes to user-friendly messages.
   static String firestoreErrorMessage(FirebaseException e) {
     switch (e.code) {
@@ -230,6 +242,7 @@ class DatabaseService extends ChangeNotifier {
   // the background (unawaited) and queues itself if it fails, so the UI never
   // waits on the network.
 
+  // CREATE: save locally first, then to the cloud in the background.
   Future<void> addMeal(MealItem meal) async {
     _meals.insert(0, meal);
     await _saveLocalMeals();
@@ -240,6 +253,7 @@ class DatabaseService extends ChangeNotifier {
     ));
   }
 
+  // UPDATE: change locally, then in the cloud.
   Future<void> updateMeal(MealItem updatedMeal) async {
     final index = _meals.indexWhere((m) => m.id == updatedMeal.id);
     if (index == -1) return;
@@ -254,6 +268,7 @@ class DatabaseService extends ChangeNotifier {
     ));
   }
 
+  // DELETE: remove the meal and its photo.
   Future<void> deleteMeal(String mealId) async {
     final index = _meals.indexWhere((m) => m.id == mealId);
     if (index == -1) return;
@@ -286,6 +301,7 @@ class DatabaseService extends ChangeNotifier {
 
   // ── Sync ───────────────────────────────────────────────────────────────────
 
+  // Send queued changes, then start listening for live updates.
   /// Replays queued offline operations, then attaches the real-time listener.
   Future<void> syncData() async {
     if (!_canUseCloud) {
@@ -329,6 +345,7 @@ class DatabaseService extends ChangeNotifier {
     }
   }
 
+  // READ (live): Firestore tells us whenever data changes.
   /// Real-time Firestore listener: any change in the cloud (including from
   /// another device) updates the list and local cache immediately.
   void _listenToRemote() {
@@ -353,6 +370,7 @@ class DatabaseService extends ChangeNotifier {
     });
   }
 
+  // Save profile details to the user's document.
   /// Saves profile fields to users/{uid} (name, email, photoUrl, settings).
   Future<void> saveUserProfile(Map<String, dynamic> data) async {
     if (!_canUseCloud) return;
@@ -385,6 +403,7 @@ class DatabaseService extends ChangeNotifier {
   double get todayTotalCarbs => _todayMeals.fold(0.0, (acc, m) => acc + m.carbs);
   double get todayTotalFat => _todayMeals.fold(0.0, (acc, m) => acc + m.fat);
 
+  // Total calories for each of the last 7 days (for the chart).
   List<double> getWeeklyCalories() {
     final now = DateTime.now();
     final list = List<double>.filled(7, 0.0);
