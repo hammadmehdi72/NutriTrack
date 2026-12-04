@@ -140,7 +140,7 @@ GitHub runs the same two commands, then builds the release APK, on every push to
 
 | # | Item | Required name / place | Status |
 |---|---|---|---|
-| 1 | Source code on GitHub | Repo named `261039023_NutriTrack`, **public** or instructor added | ⏳ rename + make public |
+| 1 | Source code on GitHub | [github.com/hammadmehdi72/NutriTrack](https://github.com/hammadmehdi72/NutriTrack), public | ⚠️ public; name kept as `NutriTrack` (guideline format: `261039023_NutriTrack`) |
 | 2 | APK | `NutriTrack_v1.0.apk` in the repo root (release build, also built by GitHub Actions) | ✅ |
 | 3 | README.md | repo root | ✅ |
 | 4 | Screenshots (7+) | `assets/screenshots/` (12 files) | ✅ |
@@ -152,6 +152,5 @@ GitHub runs the same two commands, then builds the release APK, on every push to
 ## What is left for you (⏳)
 
 1. Run the rows still marked NOT TESTED or PARTIAL in `TEST_REPORT.md`: **1.2, 3.2, 3.3, 5.1 (camera), 6.2, 8.1, 8.2, R12**.
-2. GitHub: **Settings → Repository name** → `261039023_NutriTrack`; **Settings → Change visibility → Public** (or add your instructor as a collaborator).
-3. Upload `NutriTrack_v1.0.apk`, `261039023_AppDemo.mp4`, `261039023_Presentation.pdf` and the repo link to the Google Drive folder.
-4. Optional: enable Firebase Storage (Blaze plan) so photos go to Storage instead of the Firestore fallback.
+2. Upload `NutriTrack_v1.0.apk`, `261039023_AppDemo.mp4`, `261039023_Presentation.pdf` and the repo link to the Google Drive folder.
+3. Optional: enable Firebase Storage (Blaze plan) so photos go to Storage instead of the Firestore fallback.

@@ -115,6 +115,38 @@
 
 ---
 
+## UI Design (Figma)
+
+[NutriTrack - UI Design on Figma](https://www.figma.com/design/4jkMswTk0K65P02uKwH5jC): colour and type style guide plus the eight main screens as editable layers. It documents the finished app's interface.
+
+---
+
+## Project Structure
+
+```
+lib/
+├── main.dart                 App entry point, Firebase init, Provider setup
+├── firebase_options.dart     Generated Firebase configuration
+├── models/                   Data models: meal_item, nutrition_info, user_profile
+├── screens/                  splash, auth_gate, auth, main_navigation, dashboard,
+│                             meal_list (diary), meal_form, analytics,
+│                             recipe_search (food database), profile
+├── widgets/                  Reusable UI: meal_card, nutrition_chart, search_filter_bar,
+│                             sync_status_chip, app_image, brand_logo, custom_button,
+│                             custom_text_field, password_security_widget,
+│                             ai_food_scanner_dialog
+├── services/                 auth, database (offline-first sync), storage, api, preference
+└── utils/                    constants, theme, validators
+test/                         Unit tests
+assets/                       Logo, app icon and screenshots
+scripts/                      Icon and video generators
+firestore.rules, storage.rules    Firebase security rules
+```
+
+State management is **Provider**: screens read `ChangeNotifier` services, and services are the only layer that talks to Firebase or the food API.
+
+---
+
 ## 3. Installation Instructions
 
 ### Prerequisites
