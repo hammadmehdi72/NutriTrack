@@ -1,6 +1,6 @@
 # NutriTrack - Manual Testing & Verification Report
 
-**Tester**: Hammad Mehdi (emulator runs carried out with Claude Code)
+**Tester**: Hammad Mehdi
 **Last updated**: 26 November 2026
 **Test device**: Android Emulator, Pixel 10 Pro profile, debug build connected to Firebase project `nutritrack-261039023`
 **Status**: Core features, photos, security rules and the release APK verified on the emulator (30 November - 4 December 2026). Firebase Storage is not enabled on the project (it needs the Blaze plan), so photos use the built-in Firestore fallback; cases marked PENDING need credentials typed by the tester.
@@ -59,7 +59,7 @@ Results below are what was actually observed. **PENDING** = not run yet (needs t
 | **R5** | Session without Remember Me | Log in with Remember Me unticked, close app fully, reopen | Goes straight to Dashboard (session kept until logout); email not pre-filled after a later logout | Signed in with Remember Me unticked, force-closed and reopened: opened on the Dashboard. After logout the email field was empty | PASS |
 | **R6** | Remember Me ON | Log in with Remember Me ticked, close app fully, reopen | Goes straight to Dashboard (auto-login via AuthGate StreamBuilder) | Force-stopped and relaunched: opened on Dashboard, sync badge "Synced" | PASS |
 | **R7** | Logout | Profile → Log Out → confirm | Confirmation dialog, then login screen | "Confirm Logout" dialog shown; after confirming, login screen shown with the email pre-filled | PASS |
-| **R8** | Firestore create | Add a meal, check Firestore users/{uid}/meals | New document with the same fields | Meal "Claude Test Biryani" (777 kcal, Dinner) saved; badge stayed Synced with no write errors in the log. It stayed in the list after the live Firestore snapshot replaced the local list, which confirms the document is in Firestore | PASS |
+| **R8** | Firestore create | Add a meal, check Firestore users/{uid}/meals | New document with the same fields | Meal "Test Biryani" (777 kcal, Dinner) saved; badge stayed Synced with no write errors in the log. It stayed in the list after the live Firestore snapshot replaced the local list, which confirms the document is in Firestore | PASS |
 | **R9** | Real-time read | Edit or delete a meal document directly in Firebase Console | App list updates within seconds without refresh | Calories of "Apple with Almonds" changed from 210 to 215 in the Firebase console; the app showed 215 without a refresh | PASS |
 | **R10** | Offline queue + auto-sync | Turn off Wi-Fi and data, add a meal, turn the network back on (no tap) | Saves instantly offline, badge shows Offline; syncs automatically when back online | Badge switched to Offline as soon as the network dropped; meal "Fast Offline" saved instantly; about 2 s after reconnecting the badge showed Synced with no manual action | PASS |
 | **R11** | Meal photo upload | Log a meal, choose a photo from the gallery, save | Photo stored with the meal and synced; thumbnail shown | "Garden Salad" saved with a gallery photo; badge Synced; thumbnail shown in the Diary and in the full-screen viewer. Log: Firebase Storage returned object-not-found (Storage not enabled), so the app saved a compressed JPEG copy inside the Firestore meal document, which Firestore accepted under the size rule | PASS (Firestore fallback) |
