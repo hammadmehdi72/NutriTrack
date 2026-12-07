@@ -39,6 +39,11 @@ void main() async {
   await storageService.initialize();
 
   final dbService = DatabaseService();
+  // Settings, water and body stats are also saved to Firestore (users/{uid}.settings).
+  // Hooks are set BEFORE initialize() so the very first sync includes them.
+  prefService.cloudPush = dbService.saveUserProfile;
+  prefService.cloudPull = dbService.loadUserProfile;
+  dbService.onSynced = prefService.syncFromCloud;
   await dbService.initialize(authService.currentUserId);
 
   // Cascading delete: removing a meal also removes its photo from Firebase Storage

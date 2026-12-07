@@ -2,7 +2,11 @@
 // USES:     shared_preferences.
 // STRATEGY: Load once at start; every change is saved and screens update immediately.
 // DOES:     Dark mode, calorie goal, reminders, water count and body stats.
+// CLOUD:    Everything except the Gemini key is also saved to Firestore (users/{uid}.settings).
+//           Local save is instant; the cloud push is retried until it succeeds (dirty flag).
+//           Newest change wins (settingsUpdatedAt).
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/constants.dart';
@@ -30,6 +34,15 @@ class PreferenceService extends ChangeNotifier {
   String _userActivityLevel = 'Moderate'; // Sedentary, Light, Moderate, Active
   String _userNutritionGoal = 'Maintain'; // Lose Weight, Maintain, Gain Muscle
   String _geminiApiKey = '';
+
+  // ---- Cloud sync (set from main.dart) ----
+  static const _kUpdatedAt = 'nutritrack_settings_updated_at';
+  static const _kDirty = 'nutritrack_settings_dirty';
+  Future<bool> Function(Map<String, dynamic> data)? cloudPush;
+  Future<Map<String, dynamic>?> Function()? cloudPull;
+  int _updatedAt = 0; // ms since epoch of the last local change
+  bool _dirty = false; // true = local change not yet confirmed in the cloud
+  bool _pushing = false;
 
   bool get isDarkMode => _isDarkMode;
   int get dailyCalorieGoal => _dailyCalorieGoal;
@@ -80,6 +93,8 @@ class PreferenceService extends ChangeNotifier {
     _userActivityLevel = _prefs.getString(AppConstants.prefKeyUserActivity) ?? 'Moderate';
     _userNutritionGoal = _prefs.getString(AppConstants.prefKeyUserGoal) ?? 'Maintain';
     _geminiApiKey = _prefs.getString(AppConstants.prefKeyGeminiApiKey) ?? '';
+    _updatedAt = _prefs.getInt(_kUpdatedAt) ?? 0;
+    _dirty = _prefs.getBool(_kDirty) ?? false;
 
     _initialized = true;
     notifyListeners();
@@ -99,24 +114,28 @@ class PreferenceService extends ChangeNotifier {
   Future<void> setDarkMode(bool value) async {
     _isDarkMode = value;
     await _prefs.setBool(AppConstants.prefKeyThemeMode, value);
+    _markChanged();
     notifyListeners();
   }
 
   Future<void> setDailyCalorieGoal(int goal) async {
     _dailyCalorieGoal = goal;
     await _prefs.setInt(AppConstants.prefKeyCalorieGoal, goal);
+    _markChanged();
     notifyListeners();
   }
 
   Future<void> setNotificationsEnabled(bool value) async {
     _notificationsEnabled = value;
     await _prefs.setBool(AppConstants.prefKeyNotifications, value);
+    _markChanged();
     notifyListeners();
   }
 
   Future<void> setUnitSystem(String value) async {
     _unitSystem = value;
     await _prefs.setString(AppConstants.prefKeyUnitSystem, value);
+    _markChanged();
     notifyListeners();
   }
 
@@ -129,6 +148,7 @@ class PreferenceService extends ChangeNotifier {
       _userPhoto = photo;
       await _prefs.setString(AppConstants.prefKeyUserPhoto, photo);
     }
+    _markChanged();
     notifyListeners();
   }
 
@@ -138,6 +158,7 @@ class PreferenceService extends ChangeNotifier {
     final todayStr = _formatToday();
     await _prefs.setString(AppConstants.prefKeyWaterDate, todayStr);
     await _prefs.setInt(AppConstants.prefKeyWaterGlasses, _waterGlasses);
+    _markChanged();
     notifyListeners();
   }
 
@@ -147,6 +168,7 @@ class PreferenceService extends ChangeNotifier {
       final todayStr = _formatToday();
       await _prefs.setString(AppConstants.prefKeyWaterDate, todayStr);
       await _prefs.setInt(AppConstants.prefKeyWaterGlasses, _waterGlasses);
+      _markChanged();
       notifyListeners();
     }
   }
@@ -155,7 +177,8 @@ class PreferenceService extends ChangeNotifier {
     if (target > 0) {
       _waterTargetGlasses = target;
       await _prefs.setInt(AppConstants.prefKeyWaterTarget, target);
-      notifyListeners();
+      _markChanged();
+    notifyListeners();
     }
   }
 
@@ -196,6 +219,122 @@ class PreferenceService extends ChangeNotifier {
     final recommendedWater = ((_userWeightKg * 35) / 250).round().clamp(6, 16);
     await setWaterTarget(recommendedWater);
 
+    _markChanged();
+    notifyListeners();
+  }
+
+  // ---------------- Cloud sync ----------------
+
+  /// Everything that is saved to the cloud. The Gemini API key is a private
+  /// secret, so it is deliberately NOT included.
+  Map<String, dynamic> _settingsMap() => {
+        'settings': {
+          'isDarkMode': _isDarkMode,
+          'dailyCalorieGoal': _dailyCalorieGoal,
+          'notificationsEnabled': _notificationsEnabled,
+          'unitSystem': _unitSystem,
+          'waterGlasses': _waterGlasses,
+          'waterTargetGlasses': _waterTargetGlasses,
+          'waterDate': _waterDate,
+          'age': _userAge,
+          'heightCm': _userHeightCm,
+          'weightKg': _userWeightKg,
+          'activityLevel': _userActivityLevel,
+          'nutritionGoal': _userNutritionGoal,
+          'updatedAtMs': _updatedAt,
+        },
+      };
+
+  // A setting changed: remember when, then try to save it to the cloud.
+  void _markChanged() {
+    _updatedAt = DateTime.now().millisecondsSinceEpoch;
+    _dirty = true;
+    _prefs.setInt(_kUpdatedAt, _updatedAt);
+    _prefs.setBool(_kDirty, true);
+    notifyListeners();
+    unawaited(_push());
+  }
+
+  Future<void> _push() async {
+    final push = cloudPush;
+    if (push == null || _pushing || !_dirty) return;
+    _pushing = true;
+    try {
+      final stamp = _updatedAt;
+      final ok = await push(_settingsMap());
+      debugPrint('Settings cloud push: ${ok ? 'saved' : 'queued (offline)'}');
+      // Only clear the flag if nothing changed while we were uploading.
+      if (ok && stamp == _updatedAt) {
+        _dirty = false;
+        await _prefs.setBool(_kDirty, false);
+      } else if (ok) {
+        _pushing = false;
+        await _push(); // changed during upload: send the newer values
+      }
+    } finally {
+      _pushing = false;
+    }
+  }
+
+  /// Called after login / reconnect. Unsent local changes win and are pushed;
+  /// otherwise a newer cloud copy replaces the local one (e.g. new phone).
+  Future<void> syncFromCloud() async {
+    final pull = cloudPull;
+    if (pull == null || !_initialized) return;
+    if (_dirty) {
+      await _push();
+      return;
+    }
+    final doc = await pull();
+    debugPrint('Settings cloud pull: ${doc?['settings'] != null ? 'found' : 'none'}');
+    final remote = doc?['settings'];
+    if (remote is! Map) {
+      // Nothing in the cloud yet: upload what we have.
+      _dirty = true;
+      await _push();
+      return;
+    }
+    final remoteAt = (remote['updatedAtMs'] as num?)?.toInt() ?? 0;
+    if (remoteAt <= _updatedAt) {
+      if (remoteAt < _updatedAt) {
+        _dirty = true;
+        await _push();
+      }
+      return;
+    }
+    await _applyRemote(Map<String, dynamic>.from(remote), remoteAt);
+  }
+
+  Future<void> _applyRemote(Map<String, dynamic> r, int remoteAt) async {
+    _isDarkMode = r['isDarkMode'] as bool? ?? _isDarkMode;
+    _dailyCalorieGoal = (r['dailyCalorieGoal'] as num?)?.toInt() ?? _dailyCalorieGoal;
+    _notificationsEnabled = r['notificationsEnabled'] as bool? ?? _notificationsEnabled;
+    _unitSystem = r['unitSystem'] as String? ?? _unitSystem;
+    _waterTargetGlasses = (r['waterTargetGlasses'] as num?)?.toInt() ?? _waterTargetGlasses;
+    _userAge = (r['age'] as num?)?.toInt() ?? _userAge;
+    _userHeightCm = (r['heightCm'] as num?)?.toDouble() ?? _userHeightCm;
+    _userWeightKg = (r['weightKg'] as num?)?.toDouble() ?? _userWeightKg;
+    _userActivityLevel = r['activityLevel'] as String? ?? _userActivityLevel;
+    _userNutritionGoal = r['nutritionGoal'] as String? ?? _userNutritionGoal;
+    // Water only counts for today: ignore yesterday's number.
+    if (r['waterDate'] == _formatToday()) {
+      _waterGlasses = (r['waterGlasses'] as num?)?.toInt() ?? _waterGlasses;
+      _waterDate = _formatToday();
+    }
+    _updatedAt = remoteAt;
+    await _prefs.setBool(AppConstants.prefKeyThemeMode, _isDarkMode);
+    await _prefs.setInt(AppConstants.prefKeyCalorieGoal, _dailyCalorieGoal);
+    await _prefs.setBool(AppConstants.prefKeyNotifications, _notificationsEnabled);
+    await _prefs.setString(AppConstants.prefKeyUnitSystem, _unitSystem);
+    await _prefs.setInt(AppConstants.prefKeyWaterTarget, _waterTargetGlasses);
+    await _prefs.setInt(AppConstants.prefKeyWaterGlasses, _waterGlasses);
+    await _prefs.setString(AppConstants.prefKeyWaterDate, _waterDate);
+    await _prefs.setInt(AppConstants.prefKeyUserAge, _userAge);
+    await _prefs.setDouble(AppConstants.prefKeyUserHeight, _userHeightCm);
+    await _prefs.setDouble(AppConstants.prefKeyUserWeight, _userWeightKg);
+    await _prefs.setString(AppConstants.prefKeyUserActivity, _userActivityLevel);
+    await _prefs.setString(AppConstants.prefKeyUserGoal, _userNutritionGoal);
+    await _prefs.setInt(_kUpdatedAt, _updatedAt);
     notifyListeners();
   }
 

@@ -21,7 +21,7 @@ class ApiService extends ChangeNotifier {
   List<NutritionInfo> get searchResults => _searchResults;
 
   // Send the GET request, read the JSON, handle every error.
-  Future<List<NutritionInfo>> searchFoods(String query, {int retryCount = 1}) async {
+  Future<List<NutritionInfo>> searchFoods(String query, {int retryCount = 2}) async {
     if (query.trim().isEmpty) {
       _searchResults = [];
       _errorMessage = null;
@@ -45,6 +45,7 @@ class ApiService extends ChangeNotifier {
           })
           .timeout(AppConstants.apiTimeout);
 
+      debugPrint('Food API ${response.statusCode} ${response.body.length} bytes for $uri');
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = json.decode(response.body);
         final List<dynamic> products = data['products'] ?? [];
@@ -59,6 +60,11 @@ class ApiService extends ChangeNotifier {
         notifyListeners();
         return _searchResults;
       } else if (response.statusCode >= 500) {
+        // The public server is sometimes overloaded (503): wait a moment and retry.
+        if (retryCount > 0) {
+          await Future.delayed(const Duration(milliseconds: 1500));
+          return await searchFoods(query, retryCount: retryCount - 1);
+        }
         throw const HttpException('Remote server error. Please try again later.');
       } else {
         if (response.statusCode == 404) {

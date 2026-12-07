@@ -46,6 +46,10 @@ class DatabaseService extends ChangeNotifier {
   /// Set from main.dart so deleting a meal also deletes its photo (cascading delete).
   Future<void> Function(String? imageUrl)? imageDeleter;
 
+  /// Called after a successful cloud sync (login, reconnect) so other services
+  /// (e.g. settings) can push/pull their data too.
+  Future<void> Function()? onSynced;
+
   List<MealItem> get meals => List.unmodifiable(_meals);
   Stream<List<MealItem>> get mealsStream => _mealsController.stream;
   SyncStatus get syncStatus => _syncStatus;
@@ -332,6 +336,8 @@ class DatabaseService extends ChangeNotifier {
       _lastError = null;
       _listenToRemote();
       _syncStatus = SyncStatus.synced;
+      final cb = onSynced;
+      if (cb != null) unawaited(cb());
     } on FirebaseException catch (e) {
       _lastError = firestoreErrorMessage(e);
       _syncStatus = SyncStatus.offline;
@@ -372,19 +378,39 @@ class DatabaseService extends ChangeNotifier {
 
   // Save profile details to the user's document.
   /// Saves profile fields to users/{uid} (name, email, photoUrl, settings).
-  Future<void> saveUserProfile(Map<String, dynamic> data) async {
-    if (!_canUseCloud) return;
+  /// Saves profile/settings fields to users/{uid}. Returns true only when the
+  /// cloud confirmed the write, so callers can retry later if it was offline.
+  Future<bool> saveUserProfile(Map<String, dynamic> data) async {
+    if (!_canUseCloud) return false;
     try {
       await _firestore!
           .collection('users')
           .doc(_currentUserId)
           .set({...data, 'updatedAt': DateTime.now().toIso8601String()}, SetOptions(merge: true))
           .timeout(AppConstants.apiTimeout);
+      return true;
     } on FirebaseException catch (e) {
       _lastError = firestoreErrorMessage(e);
       notifyListeners();
     } catch (e) {
       debugPrint('Profile save failed: $e');
+    }
+    return false;
+  }
+
+  /// Reads users/{uid} (profile + settings). Null when offline or missing.
+  Future<Map<String, dynamic>?> loadUserProfile() async {
+    if (!_canUseCloud) return null;
+    try {
+      final doc = await _firestore!
+          .collection('users')
+          .doc(_currentUserId)
+          .get()
+          .timeout(AppConstants.apiTimeout);
+      return doc.data();
+    } catch (e) {
+      debugPrint('Profile load failed: $e');
+      return null;
     }
   }
 

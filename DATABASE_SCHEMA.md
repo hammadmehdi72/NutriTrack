@@ -54,9 +54,16 @@ firestore_root
   dailyCalorieGoal: 2100,
   isDarkMode: false,
   notificationsEnabled: true,
-  unitSystem: metric
+  unitSystem: metric,
+  settings: {            // synced by PreferenceService (Gemini API key is never synced)
+    isDarkMode: false, dailyCalorieGoal: 2100, notificationsEnabled: true, unitSystem: metric,
+    waterGlasses: 6, waterTargetGlasses: 8, waterDate: 2026-12-07,
+    age: 22, heightCm: 175, weightKg: 70, activityLevel: Moderate, nutritionGoal: Maintain,
+    updatedAtMs: 1796623000000   // newest change wins when syncing devices
+  }
 }
 `
+Settings, water and body stats are saved locally first (instant), then pushed to `users/{uid}.settings`. If offline, a dirty flag keeps the change and it is pushed on reconnect; on login the newer copy (cloud or phone) wins.
 
 ### Meal Record Document (users/{userId}/meals/{mealId})
 `json

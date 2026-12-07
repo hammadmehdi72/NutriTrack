@@ -52,6 +52,7 @@
 - [x] **Feature 2: Database Integration (Offline-First CRUD)**:
   - [x] Cloud Firestore user collections (`users/{uid}/meals`)
   - [x] Local storage with `shared_preferences` for instant offline access
+  - [x] Settings, water intake and body stats are also saved to Firestore (`users/{uid}.settings`) and restored on login / new phone
   - [x] Complete CRUD: Create, Read (real-time `StreamBuilder` + Firestore `snapshots()` listener), Update, and Delete with confirmation dialog
   - [x] Cascading delete: deleting a meal also deletes its photo from Firebase Storage
   - [x] Firestore security rules in [`firestore.rules`](firestore.rules): users can only access `users/{their uid}`
